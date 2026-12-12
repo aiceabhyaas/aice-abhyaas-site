@@ -41,7 +41,7 @@
     }
     return realFetch(u, o);
   };
-  function here() { var p = location.pathname; if (p.indexOf(BASE) === 0) p = '/' + p.slice(BASE.length); return p + location.hash; }
+  function here() { var p = location.pathname; if (p.indexOf(BASE) === 0) p = '/' + p.slice(BASE.length); return p + location.search + location.hash; }
 
   // Links to "/..." pages and downloads
   document.addEventListener('click', function (e) {
@@ -144,55 +144,78 @@
 
   if (MODE === 'live') return;   // the Live Quiz page lets guests in; it checks sign-in itself
 
-  function connectStudyShortcuts(saved, daily) {
+  var studyPages = { 'saved-questions': 'Saved Questions', 'daily-challenges': 'Daily Challenges', help: 'Help' };
+  function readSavedQuestions(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; }
+    catch (e) { return {}; }
+  }
+  function writeSavedQuestions(key, questions) {
+    try { localStorage.setItem(key, JSON.stringify(questions)); return true; }
+    catch (e) { return false; }
+  }
+  function connectStudyPage() {
     var root = document.getElementById('game');
     if (!root) return;
-    var dailyStatus = daily.querySelector('[data-daily-status]');
-    function moveDaily() {
-      var challenge = root.querySelector('#aaQ');
-      if (!challenge) return;
-      var old = daily.querySelector('#aaQ');
-      if (old) old.remove();
-      daily.appendChild(challenge);
-      dailyStatus.hidden = true;
+    var view = new URLSearchParams(location.search).get('view');
+    var page = Object.prototype.hasOwnProperty.call(studyPages, view) ? document.createElement('main') : null;
+    if (page) {
+      var name = studyPages[view];
+      document.title = name + ' · AICE Abhyaas';
+      page.className = 'aaStudyPage';
+      page.innerHTML = '<article><a href="/">Back to quiz</a><h1></h1><div></div></article>';
+      page.querySelector('h1').textContent = name;
+      root.after(page);
+      document.documentElement.classList.add('aaStudy');
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && document.body.classList.contains('lobby')) event.stopPropagation();
+      }, true);
+      var content = page.querySelector('article > div');
+      if (view === 'help') {
+        content.innerHTML = '<h2>Start a quiz</h2><p>Pick a subject and chapter, then choose a test. In Class Quiz, Team-wise alternates between teams and Roll No. wise gives each roll number a turn.</p><h2>Review your work</h2><p>Open My progress to see your scores, or save a question after answering it and revisit it in Saved Questions.</p>';
+      }
+      if (view === 'daily-challenges') {
+        content.innerHTML = '<p>Daily Challenges are currently turned off.</p>';
+        function moveChallenge() {
+          var challenge = root.querySelector('#aaQ');
+          if (!challenge) return;
+          content.replaceChildren(challenge);
+        }
+        new MutationObserver(moveChallenge).observe(root, { childList: true });
+        moveChallenge();
+      }
     }
-    new MutationObserver(moveDaily).observe(root, { childList: true });
-    moveDaily();
 
     loadProfileAccount().then(function (account) {
       if (!account) return;
       var key = 'aa.savedQuestions.' + account.id;
-      var questions;
-      try { questions = JSON.parse(localStorage.getItem(key)) || {}; }
-      catch (e) { questions = {}; }
-      var list = saved.querySelector('[data-saved-list]');
-      var status = saved.querySelector('[data-saved-status]');
-      var bankRequest;
-      function persist() {
-        try { localStorage.setItem(key, JSON.stringify(questions)); return true; }
-        catch (e) { return false; }
-      }
-      function paintSaved() {
-        list.replaceChildren();
-        var ids = Object.keys(questions).reverse();
-        status.textContent = ids.length ? 'Saved in this browser.' : 'Answer a quiz question to save it here.';
-        ids.forEach(function (id) {
-          var row = questions[id], entry = document.createElement('details');
-          var prompt = document.createElement('summary'), answer = document.createElement('p');
-          var remove = document.createElement('button');
-          prompt.textContent = row.prompt;
-          answer.textContent = 'Answer: ' + row.answer + (row.explanation ? ' — ' + row.explanation : '');
-          remove.type = 'button';
-          remove.textContent = 'Remove';
-          remove.addEventListener('click', function () {
-            delete questions[id];
-            if (persist()) paintSaved();
-            else { questions[id] = row; status.textContent = 'Could not remove this question.'; }
+      if (page && view === 'saved-questions') {
+        var area = page.querySelector('article > div');
+        function paintSaved() {
+          var questions = readSavedQuestions(key), ids = Object.keys(questions).reverse();
+          area.replaceChildren();
+          if (!ids.length) area.textContent = 'Answer a quiz question, then choose Save question to keep it here.';
+          ids.forEach(function (id) {
+            var row = questions[id], entry = document.createElement('details');
+            var prompt = document.createElement('summary'), answer = document.createElement('p');
+            var remove = document.createElement('button');
+            prompt.textContent = row.prompt;
+            answer.textContent = 'Answer: ' + row.answer + (row.explanation ? ' — ' + row.explanation : '');
+            remove.type = 'button';
+            remove.dataset.removeSaved = '';
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', function () {
+              var latest = readSavedQuestions(key);
+              delete latest[id];
+              if (writeSavedQuestions(key, latest)) paintSaved();
+              else remove.textContent = 'Could not remove. Try again';
+            });
+            entry.append(prompt, answer, remove);
+            area.appendChild(entry);
           });
-          entry.append(prompt, answer, remove);
-          list.appendChild(entry);
-        });
+        }
+        paintSaved();
       }
+      var bankRequest;
       function offerSave() {
         var power = window.QuizVoltPower, info = power && power.info();
         var feedback = root.querySelector('.arena.answered .feedback');
@@ -212,22 +235,23 @@
             var chapter = bank.chapters[info.ch];
             var index = chapter.v[info.n % chapter.v.length][info.i];
             var row = chapter.q[index], id = info.ch + ':' + index;
+            var questions = readSavedQuestions(key);
             var previous = questions[id];
             questions[id] = { prompt: row[1], answer: row[2][0], explanation: row[3] };
-            if (!persist()) {
+            if (!writeSavedQuestions(key, questions)) {
               if (previous) questions[id] = previous;
               else delete questions[id];
               throw Error('Browser could not save');
             }
             button.textContent = 'Question saved';
-            paintSaved();
           }).catch(function () { button.textContent = 'Could not save. Try again'; button.disabled = false; });
         });
       }
-      paintSaved();
       new MutationObserver(offerSave).observe(root, { childList: true });
       offerSave();
-    }).catch(function () {});
+    }).catch(function () {
+      if (page && view === 'saved-questions') page.querySelector('article > div').textContent = 'Could not load saved questions. Refresh to try again.';
+    });
   }
 
   function addShortcutPanels(bar) {
@@ -270,32 +294,53 @@
       });
       return panel;
     }
+    function moreOption(selector, label, icon) {
+      return '<button type="button" data-shortcut="' + selector + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg><span>' + label + '</span></button>';
+    }
     var more = addPanel('aaMorePanel', 'More', '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
-      '<button type="button" data-shortcut="#aaSuggest">Suggestion</button>' +
-      '<button type="button" data-shortcut="#game header [data-do=history]">History</button>' +
-      '<button type="button" data-shortcut="#themeBtn">Theme</button>' +
-      '<button type="button" data-shortcut="#volume">Sound</button>');
+      moreOption('#aaSuggest', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>') +
+      moreOption('#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>') +
+      moreOption('#themeBtn', 'Dark/Light<small data-theme-mode></small>', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>') +
+      moreOption('#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>'));
+    var themeMode = more.querySelector('[data-theme-mode]');
+    function updateThemeMode() {
+      themeMode.textContent = document.documentElement.classList.contains('light') ? 'Current: Light' : 'Current: Dark';
+    }
+    new MutationObserver(updateThemeMode).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    updateThemeMode();
     more.addEventListener('click', function (event) {
       var item = event.target.closest('[data-shortcut]');
       if (!item) return;
       var original = document.querySelector(item.dataset.shortcut);
-      closePanel(true);
+      if (item.dataset.shortcut !== '#themeBtn') closePanel(true);
       if (original) original.click();
+      if (item.dataset.shortcut === '#aaSuggest') {
+        var modal = document.getElementById('aaModal');
+        if (!modal || modal.hidden) return;
+        modal.classList.add('aaSuggestion');
+        document.getElementById('aaMT').textContent = 'Suggestion';
+        document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
+        document.getElementById('aaNote').removeAttribute('placeholder');
+      }
     });
-    var help = addPanel('aaHelpPanel', 'Help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1 1c-.4.4-.5.7-.5 1.5m0 2.5h.01"/>',
-      '<h2>Quiz help</h2><p>Pick a subject and chapter, then choose a test to start. Use My progress to find your scores and review mistakes.</p>' +
-      '<p>In class mode, Team-wise alternates between teams and Roll No. wise gives each roll number a turn.</p><button type="button">Close</button>');
-    help.querySelector('button').addEventListener('click', function () { closePanel(true); });
-    var saved = addPanel('aaSavedPanel', 'Saved Questions', '<path d="M6 4h12v16l-6-4-6 4z"/>',
-      '<h2>Saved Questions</h2><p data-saved-status>Answer a quiz question to save it here.</p><div data-saved-list></div>');
-    var daily = addPanel('aaDailyPanel', 'Daily Challenges', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
-      '<h2>Daily Challenges</h2><p>Earn 1 extra point per correct answer, up to 4 a day.</p><p data-daily-status>Daily Challenges are currently turned off.</p>');
+    [
+      ['saved-questions', '<path d="M6 4h12v16l-6-4-6 4z"/>'],
+      ['daily-challenges', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
+      ['help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1 1c-.4.4-.5.7-.5 1.5m0 2.5h.01"/>']
+    ].forEach(function (item) {
+      var link = document.createElement('a');
+      link.setAttribute('href', '/?view=' + item[0]);
+      link.setAttribute('aria-label', studyPages[item[0]]);
+      if (new URLSearchParams(location.search).get('view') === item[0]) link.setAttribute('aria-current', 'page');
+      link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + item[1] + '</svg><span class="aaRailLabel">' + studyPages[item[0]] + '</span>';
+      bar.insertBefore(link, bar.querySelector('.aaRailProfile'));
+    });
     var board = document.createElement('a');
     board.href = url('/me/#board');
     board.setAttribute('aria-label', 'Leaderboard');
     board.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 1h8"/></svg><span class="aaRailLabel">Leaderboard</span>';
     bar.insertBefore(board, bar.querySelector('.aaRailProfile'));
-    connectStudyShortcuts(saved, daily);
+    connectStudyPage();
     orderRail(bar);
     document.addEventListener('click', function (event) {
       if (active && !active.panel.contains(event.target) && !active.button.contains(event.target)) closePanel(false);
@@ -322,6 +367,31 @@
         placed++;
       });
     });
+  }
+
+  function tidyQuizDialogs() {
+    var modal = document.getElementById('aaModal');
+    if (modal) new MutationObserver(function () {
+      if (modal.hidden) modal.classList.remove('aaSuggestion');
+    }).observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+
+    var body = document.getElementById('aaShopBody');
+    if (!body) return;
+    function tidyTools() {
+      var title = document.getElementById('aaShopT');
+      var next = /break/i.test(title.textContent) ? 'Practice tools break' : 'Practice tools';
+      if (title.textContent !== next) title.textContent = next;
+      body.querySelectorAll('[data-aaspin]').forEach(function (button) { button.remove(); });
+      body.querySelectorAll('span').forEach(function (span) {
+        var text = span.textContent.trim();
+        if (/Spun today$/.test(text)) span.remove();
+        else if (text === 'Spend coins on power-ups. Your points never go down.') span.textContent = 'Use coins earned from quizzes to unlock practice tools.';
+      });
+      body.querySelectorAll('[data-aabuy]').forEach(function (button) {
+        if (button.textContent === 'Buy') button.textContent = 'Unlock';
+      });
+    }
+    new MutationObserver(tidyTools).observe(body, { childList: true, subtree: true });
   }
 
   function styleQuizShortcuts(bar) {
@@ -379,11 +449,12 @@
       }
     });
     var style = document.createElement('style');
-    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > :is(a,button):hover,body.lobby #aaBar.aaRail > :is(a,button):focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:calc(100% + 5px);transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > :is(a,button):hover,html.light body.lobby #aaBar.aaRail > :is(a,button):focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailSep{display:block;width:28px;height:1px;margin:4px 0;background:#ffffff33;flex-shrink:0}\nhtml.light .aaRailSep{background:#e3c6d8}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}\nhtml.aaRailReady body.lobby #game header :is([data-do=history],#themeBtn,#volume),body.lobby #aaBar.aaRail > #aaSuggest{display:none}\n.aaRailPanel:not([hidden]){position:absolute;left:calc(100% + 8px);transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 76px));max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff30;border-radius:8px;background:#320d2d;color:#fff;font:400 .9rem Rubik,system-ui,sans-serif;box-shadow:0 8px 20px #0004}\n#aaBar .aaRailPanel > button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}\n#aaBar .aaRailPanel > button:hover,#aaBar .aaRailPanel > button:focus-visible{background:#ffffff22}\n.aaRailPanel h2,.aaRailPanel p{margin:5px 8px 10px}\n.aaRailPanel h2{font-size:1rem}\nhtml.light .aaRailPanel{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light #aaBar .aaRailPanel > button:hover,html.light #aaBar .aaRailPanel > button:focus-visible{background:#f2e7ee}\n.aaRail > button[aria-expanded=true] > .aaRailLabel{visibility:hidden}\n#aaTop #aaQ{display:none}\n.aaRailPanel #aaQ{margin:0;padding:8px;background:transparent;border:0;color:inherit}\n.aaRailPanel #aaQ .aaTabs{flex-wrap:wrap}\n#aaSavedPanel details{margin:7px 8px;padding:7px 0;border-top:1px solid #8886}\n#aaSavedPanel summary{cursor:pointer}\n.aaSaveQuestion{margin:6px 10px;padding:5px 8px}\n@media(max-height:560px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:32px;flex-shrink:1;min-height:20px}}";
+    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);transition:width .24s ease;display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > :is(a,button):hover,body.lobby #aaBar.aaRail > :is(a,button):focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > :is(a,button):hover,html.light body.lobby #aaBar.aaRail > :is(a,button):focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailSep{display:block;width:28px;height:1px;margin:4px 0;background:#ffffff33;flex-shrink:0}\nhtml.light .aaRailSep{background:#e3c6d8}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}\nhtml.aaRailReady body.lobby #game header :is([data-do=history],#themeBtn,#volume),body.lobby #aaBar.aaRail > #aaSuggest{display:none}\n.aaRailPanel:not([hidden]){position:absolute;left:calc(100% + 8px);transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 76px));max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff30;border-radius:8px;background:#320d2d;color:#fff;font:400 .9rem Rubik,system-ui,sans-serif;box-shadow:0 8px 20px #0004}\n#aaBar .aaRailPanel > button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}\n#aaBar .aaRailPanel > button:hover,#aaBar .aaRailPanel > button:focus-visible{background:#ffffff22}\n.aaRailPanel h2,.aaRailPanel p{margin:5px 8px 10px}\n.aaRailPanel h2{font-size:1rem}\nhtml.light .aaRailPanel{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light #aaBar .aaRailPanel > button:hover,html.light #aaBar .aaRailPanel > button:focus-visible{background:#f2e7ee}\n#aaTop #aaQ{display:none}\n.aaSaveQuestion{margin:6px 10px;padding:5px 8px}\n@media(max-height:560px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:32px;flex-shrink:1;min-height:20px}}\nbody.lobby #aaBar.aaRail:is(:hover,:focus-within){width:min(220px,calc(100vw - 134px))}\nbody.lobby #aaBar.aaRail > :is(a,button){display:flex;align-items:center;justify-content:flex-start;gap:11px;box-sizing:border-box;width:calc(100% - 16px);max-width:none;padding:0 13px;overflow:hidden}\n.aaRail > :is(a,button) > :is(svg,.aaRailAvatar){flex:none}\n.aaRailLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0;transition:opacity .15s ease}\n.aaRail:is(:hover,:focus-within) .aaRailLabel{opacity:1;transition-delay:.08s}\nbody.lobby #aaBar.aaRail .aaRailPanel{left:100%;margin-left:0;max-width:calc(100vw - min(220px,calc(100vw - 134px)) - 8px)}\n#aaBar .aaRailPanel > button{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:8px;white-space:normal;max-width:none}\n#aaBar .aaRailPanel > button svg{width:17px;height:17px}\n#aaBar .aaRailPanel small{display:block;line-height:1.2;opacity:.72}\nhtml.aaStudy body.lobby #game > :is(.lobbyBody,#aaTop){display:none}\n.aaStudyPage{display:none}\nbody.lobby .aaStudyPage{display:block;margin-left:var(--aa-rail-width);padding:32px clamp(14px,4vw,46px);line-height:1.55}\n.aaStudyPage article{max-width:700px;margin:0 auto}\n.aaStudyPage h1{margin:16px 0;font-size:clamp(1.6rem,4vw,2.4rem)}\n.aaStudyPage details{padding:12px 0;border-top:1px solid #8887}\n.aaStudyPage summary{cursor:pointer}\n.aaStudyPage :is(a,button){color:inherit}\n.aaStudyPage button[data-remove-saved]{padding:5px 10px;border:1px solid #8888;border-radius:5px;background:transparent;cursor:pointer}\n#aaModal.aaSuggestion .aaBox{max-width:460px;border-radius:10px;box-shadow:none}\n#aaModal.aaSuggestion h2{margin:0 0 12px;font-size:1.25rem}\n#aaModal.aaSuggestion #aaSend{border-radius:6px}\n#aaShopBody [data-aaspin]{display:none}\n@media(max-width:750px){body.lobby #aaBar.aaRail > :is(a,button){padding:0 8px}}\n@media(prefers-reduced-motion:reduce){body.lobby #aaBar.aaRail,.aaRailLabel{transition:none}}";
     document.head.appendChild(style);
     bar.setAttribute('role', 'navigation');
     bar.setAttribute('aria-label', 'Quiz shortcuts');
     addShortcutPanels(bar);
+    tidyQuizDialogs();
     bar.classList.add('aaRail');
     document.documentElement.classList.add('aaRailReady');
   }
