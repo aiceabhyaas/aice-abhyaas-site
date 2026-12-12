@@ -16,9 +16,7 @@
   // ---- theme: shared with the quiz ----
   var THEME = 'quizvolt6.v1.theme';
   function getTheme() { try { return JSON.parse(localStorage.getItem(THEME)) === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
-  function setTheme(t) { document.documentElement.className = t === 'light' ? 'light' : ''; $('#theme').textContent = t === 'light' ? 'Dark mode' : 'Light mode'; try { localStorage.setItem(THEME, JSON.stringify(t)); } catch (e) {} }
-  setTheme(getTheme());
-  $('#theme').onclick = function () { setTheme(getTheme() === 'light' ? 'dark' : 'light'); };
+  document.documentElement.classList.toggle('light', getTheme() === 'light');
 
   // ---- charts (plain SVG) ----
   function pie(parts, size) {
