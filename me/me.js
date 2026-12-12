@@ -212,7 +212,7 @@
       api('/__api/leaderboard').then(function (d) { BOARD = d; if (tab === 'board') renderBoard(); }).catch(function () { app.innerHTML = '<h1>🏆 Class leaderboard</h1><div class="panel"><p>Could not load the leaderboard.</p></div>'; });
       return;
     }
-    var d = BOARD, h = '<h1>🏆 Class leaderboard</h1><p class="muted">+1 point for every correct answer in practice: the AICE quiz in Practice mode, this practice page and the question of the day. No minus marks. Doing the same test again on the same day does not add points.</p>';
+    var d = BOARD, h = '<h1>🏆 Class leaderboard</h1><p class="muted">+1 point for every correct answer in practice: the AICE quiz in Practice mode and this practice page. No minus marks. Doing the same test again on the same day does not add points.</p>';
     if (!d.enabled && !d.week) { app.innerHTML = h + '<div class="panel"><p>The leaderboard is turned off.</p></div>'; return; }
     var B = btab === 'all' ? d.all : d.week;
     h += '<div class="seg" style="max-width:320px;margin:0 0 14px"><button type="button" data-btab="week" class="' + (btab === 'week' ? 'on' : '') + '">This week</button><button type="button" data-btab="all" class="' + (btab === 'all' ? 'on' : '') + '">All time</button></div>';

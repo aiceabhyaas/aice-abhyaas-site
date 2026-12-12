@@ -574,7 +574,7 @@ ${classruns.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Cha
 <a class="btn y" href="/__admin/scores.csv" style="text-decoration:none">📊 Download all scores (opens in Excel)</a>
 <a class="btn" href="/__admin/backup.json" style="text-decoration:none">💾 Download full backup</a></div>
 <p class="note">The backup has every account (with passwords), all scores, mistakes, class quizzes and settings. Keep it private.</p></section>`;
-  return overview + controls + assign + qotdBox + cq + reportsBox + downloads;
+  return overview + controls + assign + cq + reportsBox + downloads;
 }
 
 async function extraAction(store, action, f) {
@@ -890,7 +890,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   if(d.improved&&boardTab==='week')h+='<p>📈 Most improved this week: <b>'+esc(d.improved.name)+'</b> (+'+d.improved.up+' points on last week)</p>';
   if(B.top.length)h+='<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>Tests</th></tr></thead><tbody>'+B.top.map(function(p){return '<tr'+(p.me?' class="me"':'')+'><td>'+(MEDAL[p.rank-1]||p.rank)+'</td><td>'+esc(p.name)+'</td><td><b>'+p.points+'</b></td><td>'+p.tests+'</td></tr>';}).join('')+'</tbody></table>';
   else h+='<p>No points yet'+(boardTab==='week'?' this week':'')+'.</p>';
-  h+='<p style="opacity:.7;font-size:.85rem">+1 point for every correct answer in Practice mode, the practice page and the question of the day. No minus marks. Repeating the same test on the same day does not add points.</p>';
+  h+='<p style="opacity:.7;font-size:.85rem">+1 point for every correct answer in Practice mode and on the practice page. No minus marks. Repeating the same test on the same day does not add points.</p>';
   return h+'</div>';
  }
  // ---- class review after a Class Quiz (6S and Admin) ----
@@ -1094,8 +1094,8 @@ export async function handle(request, store) {
       if (cached && cached.week === since) star = cached.star;
       else { star = (await leaderboard(store, users, id)).star; try { await store.setJSON("star", { week: since, star }); } catch (e) {} }
     }
-    let qotd = null;
-    if (role !== "class") {
+    let qotd = null;   // questions of the day are switched off
+    if (false) {
       const [day, hard] = await Promise.all([getJSON(store, "qotd2/" + today + "/" + id, {}), hardList(store, today)]);
       const set = (st.qotd2 && st.qotd2[today]) || {}, picks = {};
       for (const k of Object.keys(set)) picks[k] = { ch: set[k].ch, q: set[k].q };
@@ -1103,7 +1103,8 @@ export async function handle(request, store) {
     }
     return json({ announcement: ann, assignments: mineList, streak: summarize(rows).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today });
   }
-  if (path === "/__api/qotd" && request.method === "POST") {
+  if (path === "/__api/qotd" && request.method === "POST") return json({ error: "Questions of the day are switched off." }, 410);
+  if (false) {
     if (!store) return json({ error: "Saving is not available." }, 503);
     if (account.role === "class") return json({ error: "Not for the class account." }, 403);
     let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
