@@ -144,6 +144,69 @@
 
   if (MODE === 'live') return;   // the Live Quiz page lets guests in; it checks sign-in itself
 
+  function addShortcutPanels(bar) {
+    var active = null;
+    function closePanel(restoreFocus) {
+      if (!active) return;
+      active.panel.hidden = true;
+      active.button.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) active.button.focus();
+      active = null;
+    }
+    function addPanel(id, label, glyph, html) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-controls', id);
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + glyph + '</svg><span class="aaRailLabel">' + label + '</span>';
+      var panel = document.createElement('section');
+      panel.id = id;
+      panel.className = 'aaRailPanel';
+      panel.setAttribute('aria-label', label);
+      panel.innerHTML = html;
+      panel.hidden = true;
+      var profile = bar.querySelector('.aaRailProfile');
+      bar.insertBefore(button, profile);
+      bar.insertBefore(panel, profile);
+      button.addEventListener('click', function () {
+        if (active && active.button === button) { closePanel(false); return; }
+        closePanel(false);
+        active = { button: button, panel: panel };
+        panel.style.top = (button.offsetTop + button.offsetHeight / 2) + 'px';
+        panel.hidden = false;
+        panel.style.top = Math.max(panel.offsetHeight / 2 + 6, Math.min(
+          button.offsetTop + button.offsetHeight / 2, bar.clientHeight - panel.offsetHeight / 2 - 6
+        )) + 'px';
+        button.setAttribute('aria-expanded', 'true');
+        panel.querySelector('button').focus();
+      });
+      return panel;
+    }
+    var more = addPanel('aaMorePanel', 'More', '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+      '<button type="button" data-shortcut="#aaSuggest">Suggestion</button>' +
+      '<button type="button" data-shortcut="#game header [data-do=history]">History</button>' +
+      '<button type="button" data-shortcut="#themeBtn">Theme</button>' +
+      '<button type="button" data-shortcut="#volume">Sound</button>');
+    more.addEventListener('click', function (event) {
+      var item = event.target.closest('[data-shortcut]');
+      if (!item) return;
+      var original = document.querySelector(item.dataset.shortcut);
+      closePanel(true);
+      if (original) original.click();
+    });
+    var help = addPanel('aaHelpPanel', 'Help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1 1c-.4.4-.5.7-.5 1.5m0 2.5h.01"/>',
+      '<h2>Quiz help</h2><p>Pick a subject and chapter, then choose a test to start. Use My progress to find your scores and review mistakes.</p>' +
+      '<p>In class mode, Team-wise alternates between teams and Roll No. wise gives each roll number a turn.</p><button type="button">Close</button>');
+    help.querySelector('button').addEventListener('click', function () { closePanel(true); });
+    document.addEventListener('click', function (event) {
+      if (active && !active.panel.contains(event.target) && !active.button.contains(event.target)) closePanel(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (active && event.key === 'Escape') { event.preventDefault(); closePanel(true); }
+    });
+  }
+
   function styleQuizShortcuts(bar) {
     if (!bar) return;
     var items = [
@@ -151,7 +214,6 @@
       ['a[href="/me/"]', '<path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/>'],
       ['#aaCoins', '<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>'],
       ['a[href^="/live.html"]', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
-      ['#aaSuggest', '<path d="M7 17H4V5h16v12h-8l-5 4zM8 9h8m-8 4h5"/>'],
       ['a[href="/__admin"]', '<path d="M12 3 4 6v5c0 5 5 8 8 10 3-2 8-5 8-10V6z"/><path d="m8 12 3 3 5-6"/>']
     ];
     items.forEach(function (item) {
@@ -200,10 +262,11 @@
       }
     });
     var style = document.createElement('style');
-    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > *{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > *:hover,body.lobby #aaBar.aaRail > *:focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:calc(100% + 5px);transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > *:hover,html.light body.lobby #aaBar.aaRail > *:focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > *{height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}";
+    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > :is(a,button):hover,body.lobby #aaBar.aaRail > :is(a,button):focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:calc(100% + 5px);transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > :is(a,button):hover,html.light body.lobby #aaBar.aaRail > :is(a,button):focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}\nhtml.aaRailReady body.lobby #game header :is([data-do=history],#themeBtn,#volume),body.lobby #aaBar.aaRail > #aaSuggest{display:none}\n.aaRailPanel:not([hidden]){position:absolute;left:calc(100% + 8px);transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 76px));max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff30;border-radius:8px;background:#320d2d;color:#fff;font:400 .9rem Rubik,system-ui,sans-serif;box-shadow:0 8px 20px #0004}\n#aaBar .aaRailPanel button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}\n#aaBar .aaRailPanel button:hover,#aaBar .aaRailPanel button:focus-visible{background:#ffffff22}\n.aaRailPanel h2,.aaRailPanel p{margin:5px 8px 10px}\n.aaRailPanel h2{font-size:1rem}\nhtml.light .aaRailPanel{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light #aaBar .aaRailPanel button:hover,html.light #aaBar .aaRailPanel button:focus-visible{background:#f2e7ee}\n.aaRail > button[aria-expanded=true] > .aaRailLabel{visibility:hidden}";
     document.head.appendChild(style);
     bar.setAttribute('role', 'navigation');
     bar.setAttribute('aria-label', 'Quiz shortcuts');
+    addShortcutPanels(bar);
     bar.classList.add('aaRail');
     document.documentElement.classList.add('aaRailReady');
   }
