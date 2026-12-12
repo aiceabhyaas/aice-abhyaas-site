@@ -122,12 +122,14 @@
     else backToPrevious();
   }
 
+  function siteIconUrl() { return BASE + 'favicon.svg?v=stacked-cards'; }
+
   function setSiteIcon() {
     document.head.querySelectorAll('link[rel="icon"]').forEach(function (icon) { icon.remove(); });
     var icon = document.createElement('link');
     icon.rel = 'icon';
     icon.type = 'image/svg+xml';
-    icon.href = BASE + 'favicon.svg';
+    icon.href = siteIconUrl();
     document.head.appendChild(icon);
   }
 
@@ -138,7 +140,11 @@
     if (mark && !mark.hasAttribute('data-aice-mark')) {
       mark.setAttribute('data-aice-mark', '');
       mark.setAttribute('viewBox', '0 0 32 32');
-      mark.innerHTML = '<path d="M8 24 16 8l8 16M11 19h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+      var image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+      image.setAttribute('href', siteIconUrl());
+      image.setAttribute('width', '32');
+      image.setAttribute('height', '32');
+      mark.replaceChildren(image);
     }
     root.querySelectorAll('main.page .split > button[data-do="home"], .resultActions > button[data-do="home"]').forEach(function (control) {
       if (!control.hasAttribute('data-aa-back')) showBackArrow(control);
