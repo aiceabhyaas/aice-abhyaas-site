@@ -16,7 +16,7 @@
   // ---- theme: shared with the quiz ----
   var THEME = 'quizvolt6.v1.theme';
   function getTheme() { try { return JSON.parse(localStorage.getItem(THEME)) === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } }
-  function setTheme(t) { document.documentElement.className = t === 'light' ? 'light' : ''; $('#theme').textContent = t === 'light' ? '🌙' : '☀️'; try { localStorage.setItem(THEME, JSON.stringify(t)); } catch (e) {} }
+  function setTheme(t) { document.documentElement.className = t === 'light' ? 'light' : ''; $('#theme').textContent = t === 'light' ? 'Dark mode' : 'Light mode'; try { localStorage.setItem(THEME, JSON.stringify(t)); } catch (e) {} }
   setTheme(getTheme());
   $('#theme').onclick = function () { setTheme(getTheme() === 'light' ? 'dark' : 'light'); };
 
@@ -53,13 +53,16 @@
   }
 
   // ---- tabs ----
-  function setTab(t) {
+  function setTab(t, remember) {
     tab = t; P = t === 'practice' && P && P.i < P.qs.length ? P : null;
     document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === t ? 'true' : 'false'); });
-    if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
+    if (location.hash !== '#' + t) {
+      if (remember) history.pushState({ aaProgressTab: true }, '', '#' + t);
+      else history.replaceState(history.state, '', '#' + t);
+    }
     render();
   }
-  document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
+  document.querySelector('.tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setTab(b.dataset.tab, true); });
 
   function render() {
     if (tab === 'progress') return renderProgress();
@@ -76,7 +79,7 @@
     if (!S) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
     var sp = S.split, h = '<h1>My progress</h1><p class="muted">Every test you finish after signing in counts here.</p>';
     h += '<div class="stats"><div class="stat"><b>' + S.tests + '</b><span>Tests finished</span></div><div class="stat"><b>' + S.answered + '</b><span>Questions answered</span></div>' +
-      '<div class="stat"><b>' + (S.tests ? S.avg + '%' : '–') + '</b><span>Average score</span></div><div class="stat"><b>🔥 ' + S.streak + '</b><span>Day streak · best ' + S.bestStreak + '</span></div></div>';
+      '<div class="stat"><b>' + (S.tests ? S.avg + '%' : '–') + '</b><span>Average score</span></div><div class="stat"><b>' + S.streak + '</b><span>Day streak · best ' + S.bestStreak + '</span></div></div>';
     var answers = [{ label: 'Correct', value: sp.correct, color: COLORS.correct }, { label: 'Wrong', value: sp.wrong, color: COLORS.wrong }, { label: 'Skipped', value: sp.skipped, color: COLORS.skipped }, { label: 'Time expired', value: sp.timeout, color: COLORS.timeout }];
     var subj = Object.keys(S.bySubject).map(function (k, i) { return { label: k, value: S.bySubject[k], color: SUBJECT_COLORS[i % SUBJECT_COLORS.length] }; });
     h += '<div class="grid"><div class="panel"><h2>My answers</h2><div class="pie">' + pie(answers, 170) + legend(answers) + '</div></div>' +
@@ -101,7 +104,7 @@
     if (!MIS || !BANK) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
     var list = MIS.filter(function (m) { return BANK.chapters[m.c] && BANK.chapters[m.c].q[m.q]; });
     var h = '<h1>Mistake notebook</h1><p class="muted">Questions you got wrong or skipped. Get one right twice and it leaves the notebook.</p>';
-    if (!list.length) { app.innerHTML = h + '<div class="panel"><p>🎉 No mistakes to practise. Finish a test and any wrong answers will appear here.</p></div>'; return; }
+    if (!list.length) { app.innerHTML = h + '<div class="panel"><p>No mistakes to practise. Finish a test and any wrong answers will appear here.</p></div>'; return; }
     var groups = {};
     list.forEach(function (m) { (groups[m.c] = groups[m.c] || []).push(m); });
     h += '<div class="row" style="margin:8px 0 18px"><span><b>' + list.length + '</b> mistake' + (list.length === 1 ? '' : 's') + ' in ' + Object.keys(groups).length + ' chapter' + (Object.keys(groups).length === 1 ? '' : 's') + '</span><button class="primary" data-mistakes="all">▶ Practise my mistakes</button></div>';
@@ -110,7 +113,7 @@
       h += '<div class="panel"><div class="row" style="margin:0 0 12px"><h2 style="margin:0">' + esc(ch.title) + ' <span class="muted" style="font-weight:400">· ' + esc(BANK.subjects[ch.subject]) + ' · ' + groups[c].length + '</span></h2><button class="tool" data-mistakes="' + c + '">Practise these</button></div>';
       groups[c].slice(0, 60).forEach(function (m) {
         var row = ch.q[m.q];
-        h += '<div class="mist">' + (row[4] ? '🖼️ <span class="muted">(picture question)</span> ' : '') + '<b>' + esc(row[1]) + '</b><br><span class="a">✓ ' + esc(row[2][0]) + '</span>' + (m.v ? ' &nbsp; <span class="y">✗ ' + esc(optText(row, m.v)) + '</span>' : '') + (row[3] ? '<br><span class="muted">' + esc(row[3]) + '</span>' : '') + (m.w > 1 ? '<br><span class="note">Missed ' + m.w + ' times</span>' : '') + '</div>';
+        h += '<div class="mist">' + (row[4] ? '<span class="muted">(picture question)</span> ' : '') + '<b>' + esc(row[1]) + '</b><br><span class="a">✓ ' + esc(row[2][0]) + '</span>' + (m.v ? ' &nbsp; <span class="y">✗ ' + esc(optText(row, m.v)) + '</span>' : '') + (row[3] ? '<br><span class="muted">' + esc(row[3]) + '</span>' : '') + (m.w > 1 ? '<br><span class="note">Missed ' + m.w + ' times</span>' : '') + '</div>';
       });
       h += '</div>';
     });
@@ -146,7 +149,7 @@
     var avail = pdiff === 'Mixed' ? pool.items.length : pool.counts[pdiff];
     if (pdiff !== 'Mixed' && avail < pcount) h += '<p class="note">Only ' + avail + ' ' + pdiff.toLowerCase() + ' question' + (avail === 1 ? '' : 's') + ' so far' + (avail ? '; the test will be shorter.' : '. Try Mixed, or practise more so the class data grows.') + '</p>';
     h += '<button class="primary" data-start="chapter"' + (avail ? '' : ' disabled') + '>▶ Start practice</button>';
-    if (MIS && MIS.length) h += ' &nbsp; <button class="tool" data-mistakes="all">📝 Practise my ' + MIS.length + ' mistakes instead</button>';
+    if (MIS && MIS.length) h += ' &nbsp; <button class="tool" data-mistakes="all">Practise my ' + MIS.length + ' mistakes instead</button>';
     app.innerHTML = h;
   }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -176,13 +179,13 @@
     q.order.forEach(function (oi, k) { var cls = '', off = answered || (q.gone && q.gone[k]) || q.ban === k; if (answered) { if (oi === 0) cls = ' right'; else if (k === z.picked) cls = ' wrong'; } else if (q.gone && q.gone[k]) cls = ' gone'; else if (q.ban === k) cls = ' wrong'; h += '<button class="opt' + cls + '" data-pick="' + k + '"' + (off ? ' disabled' : '') + '><b>' + 'ABCD'.charAt(k) + '</b>' + esc(row[2][oi]) + '</button>'; });
     h += '</div>' + powBar(z, q, answered);
     if (answered) { var ok = q.order[z.picked] === 0; h += '<div class="why"><strong style="color:var(--' + (ok ? 'good' : 'bad') + ')">' + (ok ? 'Correct! +1' : 'Not quite') + '</strong><br>' + esc(row[3] || '') + '</div>'; }
-    h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">⚠️ Report</button></span>' + (answered ? '<button class="primary" data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
+    h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">Report</button></span>' + (answered ? '<button class="primary" data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
     app.innerHTML = h;
   }
   function autoRetry(z, q) {
     if (!HOME || !HOME.on || !HOME.on.autoretry || z.i + 1 >= z.qs.length || q.order[z.picked] === 0) return;
     z.auto = z.auto || 0; if (z.auto >= 3 || q.autoDone) return; z.auto++; q.autoDone = 1;
-    toast('🔁 Auto second chance (' + z.auto + '/3): try again!');
+    toast('Auto second chance (' + z.auto + '/3): try again!');
     setTimeout(function () { if (P !== z) return; q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; renderQuiz(); }, 1200);
   }
   function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; if ((q.gone && q.gone[k]) || q.ban === k) return; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); autoRetry(z, q); }
@@ -198,7 +201,7 @@
   }
   function renderDone() {
     var z = P, n = z.qs.length, pc = n ? Math.round(z.score / n * 100) : 0;
-    var h = '<div class="panel" style="text-align:center"><div class="muted">' + esc(z.info.label || z.info.chapter) + '</div><div class="big">' + z.score + ' / ' + n + '</div><p>' + pc + '% · ' + (pc >= 80 ? 'Excellent! 🌟' : pc >= 50 ? 'Good going, keep practising!' : 'Keep trying, you will get there!') + '</p><p class="note">' + (z.saved === true ? 'Saved. Wrong answers went to your mistake notebook.' : z.saved === false ? 'Could not save this practice.' : 'Saving…') + '</p>';
+    var h = '<div class="panel" style="text-align:center"><div class="muted">' + esc(z.info.label || z.info.chapter) + '</div><div class="big">' + z.score + ' / ' + n + '</div><p>' + pc + '% · ' + (pc >= 80 ? 'Excellent! ' : pc >= 50 ? 'Good going, keep practising!' : 'Keep trying, you will get there!') + '</p><p class="note">' + (z.saved === true ? 'Saved. Wrong answers went to your mistake notebook.' : z.saved === false ? 'Could not save this practice.' : 'Saving…') + '</p>';
     h += '<div class="row" style="justify-content:center"><button class="tool" data-act="setup">Choose another</button><button class="primary" data-act="again">Practise again</button></div></div>';
     h += '<div class="panel"><h2>Review</h2>' + z.qs.map(function (q, i) { var ok = z.answers[i] === 0; return '<div class="mist"><b>' + (ok ? '<span class="ok">✓</span>' : '<span class="y">✗</span>') + ' ' + esc(q.row[1]) + '</b><br><span class="a">' + esc(q.row[2][0]) + '</span>' + (ok ? '' : ' &nbsp; <span class="y">you chose: ' + esc(q.row[2][z.answers[i]]) + '</span>') + '</div>'; }).join('') + '</div>';
     app.innerHTML = h;
@@ -206,10 +209,9 @@
 
   // ---- coins and power-ups ----
   var WAL = null, shopTimer = 0;
-  var POWS = { fifty: ['✂️', '50:50'], remove1: ['🪓', 'Remove one'], hint: ['💡', 'Hint'], peek: ['👀', 'Class peek'], swap: ['🔄', 'Swap'], retry: ['🔁', 'Second chance'] };
+  var POWS = { fifty: ['✂️', '50:50'], remove1: ['', 'Remove one'], hint: ['', 'Hint'], peek: ['', 'Class peek'], swap: ['', 'Swap'], retry: ['', 'Second chance'] };
   var KIND = { q: 'Use during a question', use: 'Switch on for your next test', auto: 'Works by itself', bank: 'Save coins', box: 'Surprise', live: 'Live Quiz only' };
-  function paintCoins() { var c = $('#coins'); if (c && HOME) c.textContent = '🪙 ' + (HOME.coins || 0) + (HOME.doubleNext ? ' · ✖️2 on' : ''); }
-  function applyW(w) { WAL = w; if (HOME) { HOME.coins = w.coins; HOME.inv = w.inv; HOME.on = w.on || {}; HOME.doubleNext = w.doubleNext; paintCoins(); } return w; }
+  function applyW(w) { WAL = w; if (HOME) { HOME.coins = w.coins; HOME.inv = w.inv; HOME.on = w.on || {}; HOME.doubleNext = w.doubleNext;  } return w; }
   function loadWallet() { return api('/__api/wallet').then(applyW); }
   function powBar(z, q, answered) {
     if (!HOME || HOME.role !== 'student') return '';
@@ -221,28 +223,28 @@
       h += '<button class="tool" data-pow="' + it + '"' + (n <= 0 || q.used[it] ? ' disabled' : '') + '>' + POWS[it][0] + ' ' + POWS[it][1] + ' <b>' + n + '</b></button>';
     });
     if (!h) return '';
-    return '<div class="powbar"><span class="muted">⚡ Power-ups</span>' + h + '</div>' + (q.hint ? '<div class="why">' + q.hint + '</div>' : '');
+    return '<div class="powbar"><span class="muted">Power-ups</span>' + h + '</div>' + (q.hint ? '<div class="why">' + q.hint + '</div>' : '');
   }
   function usePow(it) {
     var z = P; if (!z) return; var q = z.qs[z.i]; q.used = q.used || {}; if (q.used[it]) return; q.used[it] = 1;
     api('/__api/power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: it }) }).then(function (r) {
       HOME.inv = r.inv;
       if (it === 'fifty' || it === 'remove1') { var wrong = []; q.gone = q.gone || {}; q.order.forEach(function (oi, k) { if (oi !== 0 && !q.gone[k]) wrong.push(k); }); shuffle(wrong).slice(0, it === 'fifty' ? 2 : 1).forEach(function (k) { q.gone[k] = 1; }); }
-      if (it === 'peek') { return api('/__api/qstats?ch=' + q.c).then(function (st) { var e = st && st[q.q]; q.hint = e && e[1] ? '👀 The class got this right <b>' + Math.round(e[0] / e[1] * 100) + '%</b> of the time (' + e[1] + ' tries).' : '👀 Nobody in the class has tried this question yet.'; if (P === z) renderQuiz(); }); }
+      if (it === 'peek') { return api('/__api/qstats?ch=' + q.c).then(function (st) { var e = st && st[q.q]; q.hint = e && e[1] ? 'The class got this right <b>' + Math.round(e[0] / e[1] * 100) + '%</b> of the time (' + e[1] + ' tries).' : 'Nobody in the class has tried this question yet.'; if (P === z) renderQuiz(); }); }
       if (it === 'swap') {
         var ch = BANK.chapters[q.c], used = {}; z.qs.forEach(function (x) { if (x.c === q.c) used[x.q] = 1; });
         var pool = []; ch.q.forEach(function (row, k) { if (!row[4] && !used[k]) pool.push(k); });
         if (!pool.length) { toast('No other questions left in this chapter.'); }
-        else { var nq = pool[Math.floor(Math.random() * pool.length)]; z.qs[z.i] = { c: q.c, q: nq, row: ch.q[nq], order: shuffle([0, 1, 2, 3]) }; toast('🔄 New question!'); }
+        else { var nq = pool[Math.floor(Math.random() * pool.length)]; z.qs[z.i] = { c: q.c, q: nq, row: ch.q[nq], order: shuffle([0, 1, 2, 3]) }; toast('New question!'); }
       }
-      if (it === 'hint') { var ch = BANK.chapters[q.c]; q.hint = '💡 Topic: <b>' + esc(q.row[5] || ch.title) + '</b> · ' + esc(BANK.subjects[ch.subject]) + (q.row[0] ? ' textbook page ' + esc(q.row[0]) : ''); }
+      if (it === 'hint') { var ch = BANK.chapters[q.c]; q.hint = 'Topic: <b>' + esc(q.row[5] || ch.title) + '</b> · ' + esc(BANK.subjects[ch.subject]) + (q.row[0] ? ' textbook page ' + esc(q.row[0]) : ''); }
       if (it === 'retry') { q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; }
       if (P === z) renderQuiz();
     }).catch(function (e) { q.used[it] = 0; toast(e && e.message ? e.message : 'Could not use it.'); });
   }
   function onList(w) {
     var on = w.on || {}, a = [];
-    if (on.double) a.push('✖️2 Double'); if (on.triple) a.push('🔥 Triple'); if (on.chapter) a.push('📚 Chapter master (' + esc(on.chapter.name) + ')'); if (on.booster) a.push('💰 Coin booster'); if (on.slow) a.push('⏳ Slow motion'); if (on.autoretry) a.push('🔁 Auto second chance'); if (w.boostToday) a.push('🔥 Streak boost today');
+    if (on.double) a.push('✖️2 Double'); if (on.triple) a.push('Triple'); if (on.chapter) a.push('Chapter master (' + esc(on.chapter.name) + ')'); if (on.booster) a.push('Coin booster'); if (on.slow) a.push('Slow motion'); if (on.autoretry) a.push('Auto second chance'); if (w.boostToday) a.push('Streak boost today');
     return a;
   }
   function shopHtml(w) {
@@ -250,7 +252,7 @@
     Object.keys(S).forEach(function (k) { (groups[S[k].kind] = groups[S[k].kind] || []).push(k); });
     var act = onList(w);
     h += '<div class="row spread" style="margin:8px 0"><span class="muted">' + (act.length ? '<b>On for your next test:</b> ' + act.join(' · ') : 'Unlock practice tools with coins earned by answering quiz questions.') + '</span>' + '</div>';
-    if (w.bank && w.bank.length) h += '<p class="muted">🏦 Saved: ' + w.bank.map(function (d) { return d.amt + ' coins on ' + d.due.slice(0, 10); }).join(', ') + '</p>';
+    if (w.bank && w.bank.length) h += '<p class="muted">Saved: ' + w.bank.map(function (d) { return d.amt + ' coins on ' + d.due.slice(0, 10); }).join(', ') + '</p>';
     ['q', 'use', 'auto', 'bank', 'box', 'live'].forEach(function (kind) {
       if (!groups[kind]) return;
       h += '<h3>' + KIND[kind] + '</h3><div class="shop">';
@@ -267,12 +269,12 @@
     loadWallet().then(function (w) {
       if (tab !== 'power') return;
       app.innerHTML = '<h1>Practice tools</h1><div class="panel"><div class="row"><span class="big">' + w.coins + ' coins available</span></div>' + shopHtml(w) +
-        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the ⚡ bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the practice tools once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
+        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the practice tools once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
     }).catch(function () { app.innerHTML = '<h1>Practice tools</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
   }
   function openShop(isBreak) {
     var m = $('#shop'); m.hidden = false; $('#shopBody').innerHTML = '<p class="muted">Loading…</p>'; $('#shopT').textContent = isBreak ? 'Practice tools break' : 'Practice tools';
-    loadWallet().then(function (w) { $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); });
+    loadWallet().then(function (w) { $('#shopBody').innerHTML = '<p><b>' + w.coins + '</b> coins</p>' + shopHtml(w); });
     clearInterval(shopTimer);
     if (isBreak) { var left = 30; $('#shopClose').textContent = 'Back to practice (' + left + ')'; shopTimer = setInterval(function () { left--; if (left <= 0) return closeShop(); $('#shopClose').textContent = 'Back to practice (' + left + ')'; }, 1000); }
     else $('#shopClose').textContent = 'Close';
@@ -282,7 +284,7 @@
     api(use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
       .then(function (r) { var w = applyW(r), S = w.shop || {};
         toast(r.got ? r.got : r.text ? r.text : use ? (S[item] ? S[item].icon + ' ' + S[item].name + ' is on!' : 'On!') : 'Tool unlocked.');
-        if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
+        if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
       .catch(function (e) { toast(e && e.message ? e.message : 'Could not do that.'); });
   }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 3200); }
@@ -290,27 +292,26 @@
   function renderBadges() {
     if (!S) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
     var got = S.badges.filter(function (b) { return b.got; }).length;
-    app.innerHTML = '<h1>Badges</h1><p class="muted">' + got + ' of ' + S.badges.length + ' earned · 🔥 ' + S.streak + '-day streak (best ' + S.bestStreak + ')</p><div class="badges">' + S.badges.map(function (b) {
+    app.innerHTML = '<h1>Badges</h1><p class="muted">' + got + ' of ' + S.badges.length + ' earned · ' + S.streak + '-day streak (best ' + S.bestStreak + ')</p><div class="badges">' + S.badges.map(function (b) {
       return '<div class="badge' + (b.got ? '' : ' no') + '"><div class="ic">' + b.icon + '</div><b>' + esc(b.name) + '</b><span class="muted">' + esc(b.how) + '</span>' + (b.got ? '<div class="ok" style="margin-top:6px">✓ Earned</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
 
-  var btab = 'week', MEDAL = ['🥇', '🥈', '🥉'];
+  var btab = 'week';
   function renderBoard() {
     if (!BOARD) {
-      app.innerHTML = '<h1>🏆 Class leaderboard</h1><div class="panel"><p class="muted">Loading…</p></div>';
-      api('/__api/leaderboard').then(function (d) { BOARD = d; if (tab === 'board') renderBoard(); }).catch(function () { app.innerHTML = '<h1>🏆 Class leaderboard</h1><div class="panel"><p>Could not load the leaderboard.</p></div>'; });
+      app.innerHTML = '<h1>Class leaderboard</h1><div class="panel"><p class="muted">Loading…</p></div>';
+      api('/__api/leaderboard').then(function (d) { BOARD = d; if (tab === 'board') renderBoard(); }).catch(function () { app.innerHTML = '<h1>Class leaderboard</h1><div class="panel"><p>Could not load the leaderboard.</p></div>'; });
       return;
     }
-    var d = BOARD, h = '<h1>🏆 Class leaderboard</h1><p class="muted">+1 point (and 1 🪙 coin) for every correct answer in practice: the AICE quiz in Practice mode and this practice page. No minus marks. Doing the same test again on the same day does not add points.</p>';
+    var d = BOARD, h = '<h1>Class leaderboard</h1>';
     if (!d.enabled && !d.week) { app.innerHTML = h + '<div class="panel"><p>The leaderboard is turned off.</p></div>'; return; }
     var B = btab === 'all' ? d.all : d.week;
     h += '<div class="seg" style="max-width:320px;margin:0 0 14px"><button type="button" data-btab="week" class="' + (btab === 'week' ? 'on' : '') + '">This week</button><button type="button" data-btab="all" class="' + (btab === 'all' ? 'on' : '') + '">All time</button></div>';
     h += '<div class="panel">' + (d.enabled ? '' : '<p class="note">Only you (admin) can see this; it is off for students.</p>');
-    if (d.star && btab === 'week') h += '<p>⭐ Star of last week: <b>' + d.star.names.map(esc).join(' & ') + '</b> (' + d.star.points + ' points)</p>';
-    if (d.improved && btab === 'week') h += '<p>📈 Most improved this week: <b>' + esc(d.improved.name) + '</b> (+' + d.improved.up + ' points on last week)</p>';
-    if (B.me) h += B.me.rank ? '<p>You are <b>' + (MEDAL[B.me.rank - 1] || '#' + B.me.rank) + '</b> of ' + B.players + ' with <b>' + B.me.points + ' points</b>' + (B.me.coins != null ? ' and <b>🪙 ' + B.me.coins + ' coins</b>' : '') + '.</p>' : '<p>You have 0 points' + (btab === 'week' ? ' this week' : '') + '. Practise to get on the board!</p>';
-    h += B.top.length ? '<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>🪙 Coins</th><th>Tests</th></tr></thead><tbody>' + B.top.map(function (p) { return '<tr' + (p.me ? ' class="mine"' : '') + '><td>' + (MEDAL[p.rank - 1] || p.rank) + '</td><td>' + esc(p.name) + '</td><td><b>' + p.points + '</b></td><td>' + (p.coins != null ? p.coins : '–') + '</td><td>' + p.tests + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No points yet' + (btab === 'week' ? ' this week' : '') + '.</p>';
+    if (d.star && btab === 'week') h += '<p>Star of last week: <b>' + d.star.names.map(esc).join(' & ') + '</b> (' + d.star.points + ' points)</p>';
+    if (d.improved && btab === 'week') h += '<p>Most improved this week: <b>' + esc(d.improved.name) + '</b> (+' + d.improved.up + ' points on last week)</p>';
+    h += B.top.length ? '<table><thead><tr><th>#</th><th>Name</th><th>Points</th></tr></thead><tbody>' + B.top.map(function (p) { return '<tr' + (p.me ? ' class="mine"' : '') + '><td>' + p.rank + '</td><td>' + esc(p.name) + '</td><td><b>' + p.points + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No points yet' + (btab === 'week' ? ' this week' : '') + '.</p>';
     app.innerHTML = h + '</div>';
   }
 
@@ -323,12 +324,12 @@
     c.answers.forEach(function (v, i) {
       var q = ch.q[c.qids[i]]; if (!q) return;
       var who = c.mode === 'Team-wise' ? 'Team ' + 'ABCDEFGH'.charAt(i % n) : 'Roll ' + (i % n + 1);
-      var head = '<b>Q' + (i + 1) + '</b> <span class="muted">· ' + who + (q[4] ? ' · 🖼️ picture question' : '') + '</span><br>' + esc(q[1]);
+      var head = '<b>Q' + (i + 1) + '</b> <span class="muted">· ' + who + (q[4] ? ' · picture question' : '') + '</span><br>' + esc(q[1]);
       if (v === 0) { r++; right += '<div class="mist">' + head + '<br><span class="a">✓ ' + esc(q[2][0]) + '</span></div>'; }
       else { w++; if (v >= 4) sk++; wrong += '<div class="mist">' + head + '<br><span class="y">✗ ' + (v === 4 ? 'Skipped' : v === 5 ? 'Time over' : esc(q[2][v])) + '</span> &nbsp; <span class="a">✓ ' + esc(q[2][0]) + '</span>' + (q[3] ? '<br><span class="muted">' + esc(q[3]) + '</span>' : '') + '</div>'; }
     });
-    var h = '<div class="row" style="margin:6px 0 10px"><span><b class="ok">Correct ' + r + '</b> · <b class="y">Wrong ' + w + '</b>' + (sk ? ' <span class="muted">(' + sk + ' skipped or time over, counted as wrong)</span>' : '') + '</span><span>' + (w ? '<button class="primary" data-replay="' + esc(c.runId) + '">🔁 Play only the wrong questions</button> ' : '') + '<button class="tool" data-act="print">🖨️ Print</button></span></div>';
-    return h + '<h3>❌ Wrong and skipped (' + w + ')</h3>' + (wrong || '<p>None! 🎉</p>') + '<details><summary><b>✅ Correct (' + r + ')</b></summary>' + (right || '<p class="muted">None.</p>') + '</details>';
+    var h = '<div class="row" style="margin:6px 0 10px"><span><b class="ok">Correct ' + r + '</b> · <b class="y">Wrong ' + w + '</b>' + (sk ? ' <span class="muted">(' + sk + ' skipped or time over, counted as wrong)</span>' : '') + '</span><span>' + (w ? '<button class="primary" data-replay="' + esc(c.runId) + '">Play only the wrong questions</button> ' : '') + '<button class="tool" data-act="print">Print</button></span></div>';
+    return h + '<h3>Wrong and skipped (' + w + ')</h3>' + (wrong || '<p>None! </p>') + '<details><summary><b>Correct (' + r + ')</b></summary>' + (right || '<p class="muted">None.</p>') + '</details>';
   }
   function renderClass() {
     if (!BANK || !CR) {
@@ -336,14 +337,14 @@
       if (!CR) api('/__api/classruns').then(function (l) { CR = l; if (tab === 'class') renderClass(); }).catch(function () { CR = []; });
       return;
     }
-    var h = '<h1>🏫 Class quizzes</h1><p class="muted">Every Class Quiz played on the 6S account. Open one to see what the class got wrong, and play just those questions again.</p>';
+    var h = '<h1>Class quizzes</h1><p class="muted">Every Class Quiz played on the 6S account. Open one to see what the class got wrong, and play just those questions again.</p>';
     if (!CR.length) { app.innerHTML = h + '<div class="panel"><p>No class quizzes yet. Finish a Class Quiz on the 6S account and it shows here.</p></div>'; return; }
     var pts = CR.slice(0, 20).reverse().map(function (c) { return { pct: c.answered ? Math.round(c.score / c.answered * 100) : 0, chapter: c.chapter }; });
     var avg = Math.round(pts.reduce(function (s, p) { return s + p.pct; }, 0) / pts.length);
     h += '<div class="panel line"><h2>Class score over time</h2>' + lineChart(pts, avg) + '</div>';
     CR.forEach(function (c) {
       var pc = c.answered ? Math.round(c.score / c.answered * 100) : 0, isOpen = openRun === c.runId;
-      h += '<details class="panel" id="run-' + esc(c.runId) + '"' + (isOpen ? ' open' : '') + ' data-run="' + esc(c.runId) + '"><summary><b>' + esc(c.chapter) + '</b> · Test ' + esc(c.test) + ' <span class="muted">· ' + esc(c.subject) + ' · ' + esc(c.mode) + (c.mode === 'Team-wise' ? ' (' + c.teams + ' teams)' : '') + ' · ' + esc(when(c.time)) + '</span><br>Class score <b style="color:' + color(pc) + '">' + c.score + '/' + c.answered + ' (' + pc + '%)</b>' + (c.winner ? ' · 🏆 ' + esc(c.winner) : '') + (c.ended ? ' · <span class="muted">ended early</span>' : '') + '</summary><div class="rv">' + (isOpen ? runReview(c) : '') + '</div></details>';
+      h += '<details class="panel" id="run-' + esc(c.runId) + '"' + (isOpen ? ' open' : '') + ' data-run="' + esc(c.runId) + '"><summary><b>' + esc(c.chapter) + '</b> · Test ' + esc(c.test) + ' <span class="muted">· ' + esc(c.subject) + ' · ' + esc(c.mode) + (c.mode === 'Team-wise' ? ' (' + c.teams + ' teams)' : '') + ' · ' + esc(when(c.time)) + '</span><br>Class score <b style="color:' + color(pc) + '">' + c.score + '/' + c.answered + ' (' + pc + '%)</b>' + (c.winner ? ' · ' + esc(c.winner) : '') + (c.ended ? ' · <span class="muted">ended early</span>' : '') + '</summary><div class="rv">' + (isOpen ? runReview(c) : '') + '</div></details>';
     });
     app.innerHTML = h;
     if (openRun) { var el = document.getElementById('run-' + openRun); if (el) el.scrollIntoView({ block: 'start' }); }
@@ -432,7 +433,7 @@
   function refresh() {
     return Promise.all([api('/__api/summary').then(function (s) { S = s; }), api('/__api/mistakes').then(function (m) { MIS = m; })]).then(function () { if (!P) render(); }).catch(function () {});
   }
-  api('/__api/home').then(function (h) { HOME = h; $('#who').textContent = '👤 ' + h.name; if (h.leaderboard || h.role === 'admin') $('#boardTab').hidden = false; if (h.role === 'class' || h.role === 'admin' || h.role === 'teacher') $('#classTab').hidden = false; if (h.role === 'student') { $('#powerTab').hidden = false; $('#coins').hidden = false; paintCoins(); } }).catch(function () {});
+  api('/__api/home').then(function (h) { HOME = h; if (h.leaderboard || h.role === 'admin') $('#boardTab').hidden = false; if (h.role === 'class' || h.role === 'admin' || h.role === 'teacher') $('#classTab').hidden = false; if (h.role === 'student') { $('#powerTab').hidden = false;  } }).catch(function () {});
   var replay = null;
   try { if (/[?&]replay=1/.test(location.search)) { replay = JSON.parse(localStorage.getItem('aa.replay') || 'null'); localStorage.removeItem('aa.replay'); } } catch (e) {}
   fetch('/bank.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (b) {
@@ -445,4 +446,8 @@
   if (start === 'class') document.getElementById('classTab').hidden = false;
   if (start === 'power') document.getElementById('powerTab').hidden = false;
   setTab(['progress', 'mistakes', 'practice', 'badges', 'board', 'suggest', 'class', 'power'].indexOf(start) >= 0 ? start : 'progress');
+  window.addEventListener('popstate', function () {
+    var previous = location.hash.slice(1) || 'progress';
+    if (document.querySelector('.tabs button[data-tab="' + CSS.escape(previous) + '"]')) setTab(previous);
+  });
 })();
