@@ -104,6 +104,49 @@
 
   if (MODE === 'live') return;   // the Live Quiz page lets guests in; it checks sign-in itself
 
+  function styleQuizShortcuts(bar) {
+    if (!bar) return;
+    var items = [
+      ['a[href="/__account"]', '<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>'],
+      ['a[href="/me/"]', '<path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/>'],
+      ['#aaCoins', '<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>'],
+      ['a[href^="/live.html"]', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
+      ['#aaSuggest', '<path d="M7 17H4V5h16v12h-8l-5 4zM8 9h8m-8 4h5"/>'],
+      ['a[href="/__admin"]', '<path d="M12 3 4 6v5c0 5 5 8 8 10 3-2 8-5 8-10V6z"/><path d="m8 12 3 3 5-6"/>']
+    ];
+    items.forEach(function (item) {
+      var control = bar.querySelector(item[0]);
+      if (!control) return;
+      var isCoins = control.id === 'aaCoins';
+      var label = document.createElement('span');
+      label.className = 'aaRailLabel';
+      var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = item[1];
+      function renderLabel() {
+        var text = control.textContent.trim().replace(/^\S+\s+/, '');
+        if (isCoins) text = 'Coins: ' + text.replace('✖️2 on', 'Double points on');
+        label.textContent = text;
+        control.removeAttribute('title');
+        control.setAttribute('aria-label', text);
+        control.replaceChildren(icon, label);
+      }
+      renderLabel();
+      if (isCoins) {
+        new MutationObserver(function () {
+          if (!control.contains(label)) renderLabel();
+        }).observe(control, { childList: true });
+      }
+    });
+    var style = document.createElement('style');
+    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:84px;left:8px;bottom:auto;display:flex;flex-direction:column;gap:3px;margin:0;padding:4px;border:1px solid #ffffff30;border-radius:9px;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > *{position:relative;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > *:hover,body.lobby #aaBar.aaRail > *:focus{background:#ffffff22}\n.aaRail svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:100%;transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > *:hover,html.light body.lobby #aaBar.aaRail > *:focus{background:#f2e7ee}\nbody.lobby:has(.aaRail){padding-bottom:0}\nbody.lobby:has(.aaRail) #game > main{box-sizing:border-box;max-width:calc(100% - 104px)}\n@media(max-width:900px){body.lobby #aaBar.aaRail{top:72px;left:4px}body.lobby:has(.aaRail) #game > main{max-width:calc(100% - 56px);margin-left:auto;margin-right:0}}";
+    document.head.appendChild(style);
+    bar.setAttribute('role', 'navigation');
+    bar.setAttribute('aria-label', 'Quiz shortcuts');
+    bar.classList.add('aaRail');
+  }
+
   // ---- quiz page and My progress: must be signed in ----
   if (!token()) { document.documentElement.style.visibility = 'hidden'; go('/__login?next=' + encodeURIComponent(here())); return; }
   if (MODE === 'quiz') {
@@ -117,6 +160,7 @@
         if (n.tagName === 'SCRIPT') { var s = document.createElement('script'); s.textContent = n.textContent; document.body.appendChild(s); }
         else document.body.appendChild(n);
       });
+      styleQuizShortcuts(document.getElementById('aaBar'));
       document.documentElement.classList.remove('aaWait');
     }).catch(function () { document.documentElement.classList.remove('aaWait'); });
   }
