@@ -16,6 +16,8 @@
   }
   function go(p) { if (p === '/__logout') { setToken(''); p = '/__login'; } location.href = url(p); }
   window.AA = { API: API, BASE: BASE, url: url, go: go, token: token };
+  // Back/forward can show an old copy of a page (e.g. the sign-in form with its button still disabled). Always load it fresh.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
   // Every fetch('/__api/...') etc. goes to Supabase with the sign-in token; other "/x" paths are made relative to the site folder.
   var realFetch = window.fetch.bind(window);
@@ -76,7 +78,10 @@
     var p = new URLSearchParams(location.search).get('p') || '/__hub';
     if (p.indexOf('/__') !== 0) p = '/__hub';
     if (p === '/__logout') { setToken(''); p = '/__login'; }
-    if (p.indexOf('/__login') === 0 && token()) { /* already signed in: the API sends them on */ }
+    if (p.indexOf('/__login') === 0 && token()) {   // already signed in (e.g. came back with the Back button): go straight on
+      var nx = new URLSearchParams(p.split('?')[1] || '').get('next') || '/';
+      go(nx.charAt(0) === '/' && nx.indexOf('/__login') !== 0 ? nx : '/'); return;
+    }
     fetch(p).then(function (r) { return answer(r, p); }).catch(function () { document.body.innerHTML = '<p style="font:16px system-ui;padding:30px;color:#fff">Could not reach the server. Check the internet and refresh.</p>'; });
   }
   if (MODE === 'app') {

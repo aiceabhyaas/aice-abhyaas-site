@@ -58,6 +58,15 @@ export function kvStore(sb) {
     },
     async set(key, value) { const { error } = await sb.from("kv").upsert({ key, value: String(value), updated_at: new Date().toISOString() }); if (error) throw error; },
     async setJSON(key, value) { return this.set(key, JSON.stringify(value)); },
+    async getMany(keys) {
+      const out = {};
+      for (let i = 0; i < keys.length; i += 100) {
+        const { data, error } = await sb.from("kv").select("key,value").in("key", keys.slice(i, i + 100));
+        if (error) throw error;
+        for (const d of data) out[d.key] = d.value;
+      }
+      return out;
+    },
     async delete(key) { const { error } = await sb.from("kv").delete().eq("key", key); if (error) throw error; },
     async list({ prefix }) {
       const blobs = [];
@@ -653,9 +662,24 @@ async function readLog(store) {
       .sort((a, b) => (a.time < b.time ? 1 : -1));
   } catch (e) { return []; }
 }
+async function dayAnswers(store, date) {
+  const out = {};
+  try {
+    const { blobs } = await store.list({ prefix: "qotd2/" + date + "/" });
+    await Promise.all(blobs.map(async ({ key }) => { out[key.split("/")[2]] = await getJSON(store, key, {}); }));
+  } catch (e) {}
+  return out;
+}
 async function readResults(store, ids) {
   if (!store) return [];
   const all = [];
+  if (store.getMany) {
+    try {
+      const got = await store.getMany(ids.map(id => "results/" + id));
+      for (const id of ids) { const v = got["results/" + id]; if (!v) continue; const list = JSON.parse(v); if (Array.isArray(list)) for (const r of list) all.push({ ...r, user: id }); }
+      return all.sort((a, b) => (a.time < b.time ? 1 : -1));
+    } catch (e) { all.length = 0; }
+  }
   await Promise.all(ids.map(async id => {
     try { const list = await store.get("results/" + id, { type: "json" }); if (Array.isArray(list)) for (const r of list) all.push({ ...r, user: id }); } catch (e) {}
   }));
@@ -1072,10 +1096,10 @@ export async function handle(request, store) {
     }
     let qotd = null;
     if (role !== "class") {
-      const [day, hard] = await Promise.all([getJSON(store, "qotd2/" + today, {}), hardList(store, today)]);
+      const [day, hard] = await Promise.all([getJSON(store, "qotd2/" + today + "/" + id, {}), hardList(store, today)]);
       const set = (st.qotd2 && st.qotd2[today]) || {}, picks = {};
       for (const k of Object.keys(set)) picks[k] = { ch: set[k].ch, q: set[k].q };
-      qotd = { date: today, picks, mine: day[id] || {}, hard };
+      qotd = { date: today, picks, mine: day, hard };
     }
     return json({ announcement: ann, assignments: mineList, streak: summarize(rows).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today });
   }
@@ -1089,11 +1113,10 @@ export async function handle(request, store) {
     const st = await getJSON(store, "settings", {});
     const set = st.qotd2 && st.qotd2[today] && st.qotd2[today][sub];
     if (set && (set.ch !== ch || set.q !== q)) return json({ error: "That is not today's question." }, 400);
-    const key = "qotd2/" + today, day = await getJSON(store, key, {});
-    const mine = day[id] || (day[id] = {});
+    const key = "qotd2/" + today + "/" + id, mine = await getJSON(store, key, {});
     if (mine[sub]) return json({ error: "You already answered this one today.", mine }, 409);
     mine[sub] = { ch, q, v, time: new Date().toISOString() };
-    await store.setJSON(key, day);
+    await store.setJSON(key, mine);
     const rkey = "results/" + id, list = await getJSON(store, rkey, []);
     list.push({ time: mine[sub].time, source: "QOTD", runId: "qotd-" + today + "-" + sub, subject: clip(b.subject, 40), chapter: clip(b.chapter, 120), ch, mode: "Question of the day", score: v === 0 ? 1 : 0, total: 1, answered: 1, wrong: v === 0 ? 0 : 1, skipped: 0, timeout: 0, qn: 1 });
     await store.setJSON(rkey, list.slice(-MAX_RESULTS));
@@ -1158,7 +1181,7 @@ export async function handle(request, store) {
     const data = { made: new Date().toISOString(), users, settings: await getJSON(store, "settings", {}), assignments: await getJSON(store, "assignments", []),
       reports: await getJSON(store, "reports", []), classruns: await getJSON(store, "classruns", []), results: {}, mistakes: {}, qotd: {} };
     await Promise.all(Object.keys(users).map(async u => { data.results[u] = await getJSON(store, "results/" + u, []); data.mistakes[u] = await getJSON(store, "mistakes/" + u, {}); }));
-    for (let i = 0; i < 31; i++) { const d = dayKey(Date.now() - i * 86400e3), a = await getJSON(store, "qotd2/" + d, null); if (a) data.qotd[d] = a; }
+    for (let i = 0; i < 31; i++) { const d = dayKey(Date.now() - i * 86400e3), a = await dayAnswers(store, d); if (Object.keys(a).length) data.qotd[d] = a; }
     return new Response(JSON.stringify(data, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="AICE-backup-${stamp}.json"`, "Cache-Control": "no-store" } });
   }
   if (path === "/__admin") {
@@ -1172,7 +1195,7 @@ export async function handle(request, store) {
       }
     }
     const [log, results, settings, assignments, reports, classruns, qotdToday] = await Promise.all([readLog(store), readResults(store, Object.keys(users)),
-      getJSON(store, "settings", {}), getJSON(store, "assignments", []), getJSON(store, "reports", []), getJSON(store, "classruns", []), getJSON(store, "qotd2/" + dayKey(Date.now()), {})]);
+      getJSON(store, "settings", {}), getJSON(store, "assignments", []), getJSON(store, "reports", []), getJSON(store, "classruns", []), dayAnswers(store, dayKey(Date.now()))]);
     return adminPage(id, users, log, results, message, isError, adminExtras(users, results, settings, assignments, reports, classruns, qotdToday));
   }
   // The quiz page asks for its extra parts (bar, banner, leaderboard, class review ...) here.
