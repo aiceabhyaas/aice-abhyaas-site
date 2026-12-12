@@ -304,7 +304,7 @@ async function getJSON(store, key, fallback) {
 }
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-function summarize(rowsIn, frozen = []) {
+function summarize(rowsIn, frozen = [], boosted = []) {
   const everything = rowsIn.filter(r => r && r.total);
   const tests = everything.filter(r => r.source !== "QOTD").sort((a, b) => (a.time < b.time ? -1 : 1));
   const answered = tests.reduce((s, r) => s + (r.answered ?? r.total), 0);
@@ -329,7 +329,8 @@ function summarize(rowsIn, frozen = []) {
   const weak = chList.filter(c => c.tests >= 2 && c.avg < 80).slice(0, 3);
   const days = [...new Set(everything.map(r => dayKey(r.time)).concat(frozen || []))].sort();
   let run = 0, bestRun = 0, prev = null;
-  for (const d of days) { run = prev && Date.parse(d) - Date.parse(prev) === 86400e3 ? run + 1 : 1; bestRun = Math.max(bestRun, run); prev = d; }
+  const boost = new Set(boosted || []);
+  for (const d of days) { const step = boost.has(d) ? 2 : 1; run = prev && Date.parse(d) - Date.parse(prev) === 86400e3 ? run + step : step; bestRun = Math.max(bestRun, run); prev = d; }
   const streak = prev === dayKey(Date.now()) || prev === dayKey(Date.now() - 86400e3) ? run : 0;
   const bySubject = {};
   for (const r of tests) if (r.subject) bySubject[r.subject] = (bySubject[r.subject] || 0) + 1;
@@ -398,24 +399,56 @@ async function applyAnswers(store, id, qa) {
 
 // ---------- coins and power-ups ----------
 // Every leaderboard point also gives one coin. Coins are spent in the power-up shop; spending never lowers points.
+// kind: q = use during a question · use = switch on for your next practice test · auto = works by itself · live = Live Quiz only
 const SHOP = {
-  fifty:  { name: "50:50", price: 15, icon: "✂️", about: "Removes two wrong options from one question." },
-  hint:   { name: "Hint", price: 10, icon: "💡", about: "Shows the topic and textbook page of one question." },
-  stop:   { name: "Stop time", price: 20, icon: "⏸️", about: "Stops the timer for one question." },
-  time:   { name: "Extra time", price: 10, icon: "⏱️", about: "Adds 15 seconds to one question." },
-  retry:  { name: "Second chance", price: 25, icon: "🔁", about: "After a wrong answer, try that question again." },
-  double: { name: "Double points", price: 40, icon: "✖️2", about: "Your next practice test gives 2× leaderboard points." },
-  freeze: { name: "Streak freeze", price: 50, icon: "🧊", about: "Saves your streak if you miss a day (used by itself, hold up to 3)." },
+  fifty:    { name: "50:50", price: 15, icon: "✂️", kind: "q", about: "Removes two wrong options from one question." },
+  remove1:  { name: "Remove one", price: 7, icon: "🪓", kind: "q", about: "Removes one wrong option from one question." },
+  hint:     { name: "Hint", price: 10, icon: "💡", kind: "q", about: "Shows the topic and textbook page of one question." },
+  peek:     { name: "Class peek", price: 12, icon: "👀", kind: "q", about: "Shows what % of the class got this question right before." },
+  stop:     { name: "Stop time", price: 20, icon: "⏸️", kind: "q", about: "Stops the timer for one question." },
+  time:     { name: "Extra time", price: 10, icon: "⏱️", kind: "q", about: "Adds 15 seconds to one question." },
+  retry:    { name: "Second chance", price: 25, icon: "🔁", kind: "q", about: "After a wrong answer, try that question again." },
+  swap:     { name: "Swap question", price: 20, icon: "🔄", kind: "q", about: "Practice page: swaps the question for a different one from the same chapter." },
+  double:   { name: "Double points", price: 40, icon: "✖️2", kind: "use", about: "Your next practice test gives 2× leaderboard points." },
+  triple:   { name: "Triple points", price: 90, icon: "🔥", kind: "use", about: "Your next practice test gives 3× leaderboard points." },
+  chapter:  { name: "Chapter master", price: 40, icon: "📚", kind: "use", about: "Your next practice test on your weakest chapter gives 2× points." },
+  booster:  { name: "Coin booster", price: 30, icon: "💰", kind: "use", about: "Your next practice test gives 2× coins (points stay normal)." },
+  slow:     { name: "Slow motion", price: 25, icon: "⏳", kind: "use", about: "Your next timed practice test gets 50% more time on every question." },
+  autoretry:{ name: "Auto second chance", price: 45, icon: "🔁", kind: "use", about: "For one practice test, every wrong answer gets a second try by itself (up to 3)." },
+  streak:   { name: "Streak boost", price: 35, icon: "🔥", kind: "use", about: "Today counts as 2 days for your streak and streak badges." },
+  freeze:   { name: "Streak freeze", price: 50, icon: "🧊", kind: "auto", about: "Saves your streak if you miss a day (used by itself, hold up to 3)." },
+  bank:     { name: "Coin bank", price: 50, icon: "🏦", kind: "bank", about: "Put 50 coins away and get 60 back after 3 days." },
+  mystery:  { name: "Mystery box", price: 8, icon: "🎁", kind: "box", about: "Opens straight away: a random power-up, sometimes a rare one." },
+  shield:   { name: "Shield", price: 20, icon: "🛡️", kind: "live", about: "Live Quiz: if you get a question wrong, you still get 200 points." },
+  speed:    { name: "Speed boost", price: 20, icon: "⚡", kind: "live", about: "Live Quiz: this question's speed bonus counts double." },
+  hide:     { name: "Hide my score", price: 10, icon: "🤫", kind: "live", about: "Live Quiz: your name is hidden on the scoreboard until the end." },
 };
-// Who may host a Live Quiz: Admin and teachers unless the admin unticks them; students only if the admin ticks them.
+const USE_FLAGS = ["double", "triple", "chapter", "booster", "slow", "autoretry"];
+const BOX = [["remove1", 25], ["hint", 25], ["fifty", 15], ["time", 15], ["stop", 8], ["retry", 6], ["peek", 4], ["double", 2]];
+const SPIN = [["c5", 30], ["c10", 20], ["c20", 8], ["hint", 15], ["remove1", 12], ["fifty", 10], ["time", 5]];
+function pickWeighted(list) { let t = list.reduce((n, x) => n + x[1], 0), r = Math.random() * t; for (const x of list) { if ((r -= x[1]) < 0) return x[0]; } return list[0][0]; }
+const pmul = r => (r.x3 ? 3 : r.x2 ? 2 : 1);
+function walletView(c, w) {
+  return { coins: c.coins, earned: c.earned, spent: c.spent, inv: w.inv, on: w.on, doubleNext: !!w.on.double,
+    boostToday: (w.boosted || []).includes(dayKey(Date.now())), spunToday: w.spin === dayKey(Date.now()),
+    bank: (w.bank || []).filter(d => Date.parse(d.due) > Date.now()), frozen: (w.frozen || []).slice(-10), shop: SHOP };
+}
 const canHost = a => !!a && !a.blocked && ((a.role === "admin" || a.role === "teacher") ? a.host !== false : a.role === "student" ? a.host === true : false);
-const emptyWallet = () => ({ spent: 0, inv: {}, doubleNext: false, frozen: [] });
-async function getWallet(store, id) { const w = await getJSON(store, "wallet/" + id, null); return { ...emptyWallet(), ...(w || {}), inv: { ...((w && w.inv) || {}) } }; }
-function earnedOf(rows) { return pointRows(rows).reduce((n, r) => n + r.score * (r.x2 ? 2 : 1), 0); }
+const emptyWallet = () => ({ spent: 0, inv: {}, on: {}, bank: [], boosted: [], frozen: [] });
+async function getWallet(store, id) {
+  const w = await getJSON(store, "wallet/" + id, null);
+  const out = { ...emptyWallet(), ...(w || {}), inv: { ...((w && w.inv) || {}) }, on: { ...((w && w.on) || {}) } };
+  if (out.doubleNext) { out.on.double = true; } delete out.doubleNext;
+  return out;
+}
+// coins already paid back from the coin bank
+const banked = w => (w.bank || []).filter(d => Date.parse(d.due) <= Date.now()).reduce((n, d) => n + d.amt, 0);
+const spentOf = w => (w.spent || 0) - banked(w);
+function earnedOf(rows) { return pointRows(rows).reduce((n, r) => n + r.score * pmul(r) * (r.c2 ? 2 : 1), 0); }
 async function coinsOf(store, id) {
   const [rows, w] = await Promise.all([getJSON(store, "results/" + id, []), getWallet(store, id)]);
   const earned = earnedOf(rows.map(r => ({ ...r, user: id })));
-  return { earned, spent: w.spent, coins: Math.max(0, earned - w.spent), wallet: w, rows };
+  return { earned, spent: spentOf(w), coins: Math.max(0, earned - spentOf(w)), wallet: w, rows };
 }
 async function coinsMap(store, ids) {
   const out = {};
@@ -424,7 +457,7 @@ async function coinsMap(store, ids) {
     let rows = [], w = emptyWallet();
     try { rows = res ? JSON.parse(res["results/" + id] || "[]") : await getJSON(store, "results/" + id, []); } catch (e) {}
     try { w = { ...w, ...(wal ? JSON.parse(wal["wallet/" + id] || "null") || {} : await getJSON(store, "wallet/" + id, {})) }; } catch (e) {}
-    out[id] = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - (w.spent || 0));
+    out[id] = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - spentOf(w));
   }
   return out;
 }
@@ -477,7 +510,7 @@ async function leaderboard(store, users, me) {
   const ids = Object.keys(users).filter(k => users[k].role === "student");
   const rows = pointRows(await readResults(store, ids));
   const week = {}, all = {}, prevWeek = {};
-  const add = (map, r) => { const p = map[r.user] || (map[r.user] = { id: r.user, points: 0, tests: 0 }); p.points += r.score * (r.x2 ? 2 : 1); p.tests++; };
+  const add = (map, r) => { const p = map[r.user] || (map[r.user] = { id: r.user, points: 0, tests: 0 }); p.points += r.score * pmul(r); p.tests++; };
   for (const r of rows) {
     add(all, r);
     if (r.time >= since) add(week, r);
@@ -876,7 +909,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
    if(g.mode&&CAN_CLASS&&qa.length)sendClassRun(g,qa,subj,chap);
    var body={source:'AICE',runId:g.id,ch:g.ch,subject:subj,chapter:chap,test:(g.n%500)+1,mode:modesN[g.mode]||'Practice',score:correct,total:g.total,answered:a.length,wrong:wrong,skipped:skipped,timeout:timeout,ended:g.status==='ended',qa:qa};
    return fetch('/__api/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',keepalive:true});
-  }).then(function(r){if(r&&r.ok){r.clone().json().then(function(j){if(j&&j.x2)toast('✖️2 Double points! This test counts twice.');refreshCoins();}).catch(function(){});s=sent();s[key]=1;set.call(localStorage,SENT,JSON.stringify(s));if(g.status==='complete'){boardFor=g.id;decorate();}}}).catch(function(){});
+  }).then(function(r){if(r&&r.ok){r.clone().json().then(function(j){if(j&&j.x3)toast('🔥 Triple points! This test counts 3 times.');else if(j&&j.x2)toast('✖️2 Double points! This test counts twice.');if(j&&j.c2)setTimeout(function(){toast('💰 Coin booster: coins doubled!');},3600);refreshCoins();}).catch(function(){});s=sent();s[key]=1;set.call(localStorage,SENT,JSON.stringify(s));if(g.status==='complete'){boardFor=g.id;decorate();}}}).catch(function(){});
  }
  function winnerOf(g){
   if(g.mode!==1||g.status!=='complete')return '';
@@ -997,11 +1030,12 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
  }
  var decorating=false;
  // ---- coins, power-ups, class lifelines, power-up break ----
- var POW={fifty:['✂️','50:50'],hint:['💡','Hint'],stop:['⏸️','Stop time'],time:['⏱️','+15 s'],retry:['🔁','Second chance']};
+ var POW={fifty:['✂️','50:50'],remove1:['🪓','Remove one'],hint:['💡','Hint'],peek:['👀','Class peek'],stop:['⏸️','Stop time'],time:['⏱️','+15 s'],retry:['🔁','Second chance']};
+ var autoUsed={},slowDone={};
  var usedQ={k:'',items:{}},hintText='';
  function toast(t){var el=$('#aaToast');if(!el){el=document.createElement('div');el.id='aaToast';document.body.appendChild(el);}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(function(){el.hidden=true;},3500);}
  function paintCoins(){var c=$('#aaCoins');if(c&&home)c.textContent='🪙 '+(home.coins||0)+(home.doubleNext?' · ✖️2 on':'');}
- function refreshCoins(){if(ME!=='student')return;fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){if(!home)return;home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();}).catch(function(){});}
+ function refreshCoins(){if(ME!=='student')return;fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){applyWallet(w);}).catch(function(){});}
  function qOf(b,info){var ch=b.chapters[info.ch];if(!ch)return null;var row=ch.v[info.n%ch.v.length];return ch.q[row[info.i]];}
  function lifeLeft(info,item){var who=info.mode===1?String(info.i%info.t):'all',max=info.mode===1?1:2,u={};try{u=JSON.parse(localStorage.getItem('aa.life.'+info.id)||'{}');}catch(e){}return max-((u[who]&&u[who][item])||0);}
  function lifeUse(info,item){var who=info.mode===1?String(info.i%info.t):'all',u={};try{u=JSON.parse(localStorage.getItem('aa.life.'+info.id)||'{}');}catch(e){}u[who]=u[who]||{};u[who][item]=(u[who][item]||0)+1;try{set.call(localStorage,'aa.life.'+info.id,JSON.stringify(u));}catch(e){}}
@@ -1009,11 +1043,11 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   var practice=info.mode===0,l=[];
   if(practice&&ME!=='student'&&ME!=='admin')return [];
   if(!practice&&!CAN_CLASS)return [];
-  var items=practice?['fifty','hint','stop','time','retry']:['fifty','hint','stop'];
+  var items=practice?['fifty','remove1','hint','peek','stop','time','retry']:['fifty','hint','stop'];
   items.forEach(function(it){
    if((it==='stop'||it==='time')&&(!info.timer||info.feedback||info.stopped))return;
    if(it==='retry'&&!(info.feedback&&info.last>=1&&info.last<=3&&info.i<info.total-1))return;
-   if((it==='fifty'||it==='hint')&&info.feedback)return;
+   if((it==='fifty'||it==='remove1'||it==='hint'||it==='peek')&&info.feedback)return;
    l.push(it);
   });
   return l;
@@ -1035,8 +1069,9 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   if(it==='retry')return P.retry();
   return bank().then(function(b){var q=b&&qOf(b,info);if(!q)return false;
    if(it==='hint'){var ch=b.chapters[info.ch];hintText='💡 Topic: <b>'+esc(q[5]||ch.title)+'</b> · '+esc(b.subjects[ch.subject])+(q[0]?' textbook page '+esc(q[0]):'');return true;}
+   if(it==='peek'){var C=b.chapters[info.ch],qid=C.v[info.n%C.v.length][info.i];return fetch('/__api/qstats?ch='+info.ch).then(function(r){return r.json();}).then(function(st){var e=st&&st[qid];hintText=e&&e[1]?'👀 The class got this right <b>'+Math.round(e[0]/e[1]*100)+'%</b> of the time ('+e[1]+' tries).':'👀 Nobody in the class has tried this question yet.';return true;});}
    var wrong=[].filter.call(document.querySelectorAll('main.arena .answer'),function(btn){var t=btn.querySelector('.answerText');return t&&t.textContent!==q[2][0]&&!btn.disabled;});
-   wrong.sort(function(){return Math.random()-.5;}).slice(0,2).forEach(function(btn){btn.classList.add('aaGone');btn.disabled=true;});return true;});
+   wrong.sort(function(){return Math.random()-.5;}).slice(0,it==='remove1'?1:2).forEach(function(btn){btn.classList.add('aaGone');btn.disabled=true;});return true;});
  }
  function usePow(it){
   var P=window.QuizVoltPower,info=P&&P.info();if(!info||usedQ.items[it])return;
@@ -1048,25 +1083,41 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
  }
  // ---- shop (students only; opens once as a 30-second break halfway through a practice test) ----
  var shopTimer=0;
+ var KIND={q:'Use during a question',use:'Switch on for your next test',auto:'Works by itself',bank:'Save coins',box:'Surprise',live:'Live Quiz only'};
  function shopBody(w){
-  var S=w.shop||(home&&home.shop)||{},h='';
-  Object.keys(S).forEach(function(k){var it=S[k],own=(w.inv&&w.inv[k])||0;h+='<div class="aaItem"><b>'+it.icon+' '+esc(it.name)+'</b> <span style="float:right">🪙 '+it.price+'</span><br><span style="opacity:.8">'+esc(it.about)+'</span><br><span style="opacity:.8">You have: <b>'+own+'</b></span><button type="button" data-aabuy="'+k+'"'+(w.coins<it.price?' disabled':'')+'>Buy</button>'+(k==='double'&&own>0&&!w.doubleNext?'<button type="button" data-aause="double" style="background:#4ade80">Turn on for next test</button>':'')+'</div>';});
-  return '<p>'+(w.doubleNext?'✖️2 Double points is ON for your next practice test. ':'')+'Spend coins on power-ups. Your leaderboard points never go down.</p><div class="aaGrid">'+h+'</div>';
+  var S=w.shop||(home&&home.shop)||{},on=w.on||{},h='',groups={};
+  Object.keys(S).forEach(function(k){(groups[S[k].kind]=groups[S[k].kind]||[]).push(k);});
+  var act=[];if(on.double)act.push('✖️2 Double');if(on.triple)act.push('🔥 Triple');if(on.chapter)act.push('📚 Chapter master ('+esc(on.chapter.name)+')');if(on.booster)act.push('💰 Coin booster');if(on.slow)act.push('⏳ Slow motion');if(on.autoretry)act.push('🔁 Auto second chance');if(w.boostToday)act.push('🔥 Streak boost today');
+  h+='<div class="aaTop2" style="margin:10px 0"><span>'+(act.length?'<b>On for your next test:</b> '+act.join(' · '):'Spend coins on power-ups. Your points never go down.')+'</span>'+(w.spunToday?'<span style="opacity:.7">🎟️ Spun today</span>':'<button type="button" data-aaspin="1" style="font:700 .9rem Rubik,system-ui,sans-serif;padding:8px 14px;border-radius:10px;border:0;background:#4ade80;color:#0b2b1c;cursor:pointer">🎟️ Free daily spin</button>')+'</div>';
+  if(w.bank&&w.bank.length)h+='<p style="opacity:.85">🏦 Saved: '+w.bank.map(function(d){return d.amt+' coins on '+d.due.slice(0,10);}).join(', ')+'</p>';
+  ['q','use','auto','bank','box','live'].forEach(function(kind){if(!groups[kind])return;h+='<h3 style="margin:14px 0 4px">'+KIND[kind]+'</h3><div class="aaGrid">';
+   groups[kind].forEach(function(k){var it=S[k],own=(w.inv&&w.inv[k])||0,isOn=k==='streak'?w.boostToday:!!on[k];
+    h+='<div class="aaItem"><b>'+it.icon+' '+esc(it.name)+'</b> <span style="float:right">🪙 '+it.price+'</span><br><span style="opacity:.8">'+esc(it.about)+'</span>'+(kind==='bank'||kind==='box'?'':'<br><span style="opacity:.8">You have: <b>'+own+'</b></span>')+'<button type="button" data-aabuy="'+k+'"'+(w.coins<it.price?' disabled':'')+'>'+(kind==='box'?'Open':kind==='bank'?'Save 50':'Buy')+'</button>'+(kind==='use'&&own>0&&!isOn?'<button type="button" data-aause="'+k+'" style="background:#4ade80">'+(k==='streak'?'Use today':'Turn on')+'</button>':'')+(kind==='use'&&isOn?'<div style="margin-top:6px;color:#4ade80;font-weight:700">✓ On</div>':'')+'</div>';});
+   h+='</div>';});
+  return h;
  }
+ function applyWallet(w){if(!home)return;home.coins=w.coins;home.inv=w.inv;home.on=w.on||{};home.doubleNext=w.doubleNext;paintCoins();if(!$('#aaShop').hidden){$('#aaShopBody').innerHTML=shopBody(w);$('#aaShopInfo').innerHTML='<b>🪙 '+w.coins+'</b> coins';}}
  function openShop(isBreak){
   if(ME!=='student')return;
   var P=window.QuizVoltPower;if(P)P.pause();
   $('#aaShop').hidden=false;$('#aaShopBody').innerHTML='<p>Loading…</p>';$('#aaShopT').textContent=isBreak?'⚡ Power-up break!':'⚡ Power-up shop';
-  fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();$('#aaShopBody').innerHTML=shopBody(w);$('#aaShopInfo').innerHTML='<b>🪙 '+w.coins+'</b> coins';});
+  fetch('/__api/wallet').then(function(r){return r.json();}).then(applyWallet);
   clearInterval(shopTimer);
   if(isBreak){var left=30;$('#aaShopClose').textContent='Back to quiz ('+left+')';shopTimer=setInterval(function(){left--;if(left<=0){closeShop();return;}$('#aaShopClose').textContent='Back to quiz ('+left+')';},1000);}
   else $('#aaShopClose').textContent='Close';
  }
  function closeShop(){clearInterval(shopTimer);$('#aaShop').hidden=true;var P=window.QuizVoltPower;if(P)P.resume();paintPow();}
- function buy(item,use){
-  fetch(use?'/__api/power':'/__api/shop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item})}).then(function(r){return r.json().then(function(j){return [r.ok,j];});})
-   .then(function(x){if(!x[0]){toast(x[1].error||'Could not buy it.');return;}return fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();$('#aaShopBody').innerHTML=shopBody(w);$('#aaShopInfo').innerHTML='<b>🪙 '+w.coins+'</b> coins';toast(use?'✖️2 Double points is on for your next practice test!':'Bought! Use it from the ⚡ Power-ups bar.');});})
+ function buy(item,use,spin){
+  fetch(spin?'/__api/spin':use?'/__api/power':'/__api/shop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item})}).then(function(r){return r.json().then(function(j){return [r.ok,j];});})
+   .then(function(x){if(!x[0]){toast(x[1].error||'Could not do that.');return;}applyWallet(x[1]);var S=(home&&home.shop)||{};
+    toast(spin?'🎟️ You won '+x[1].text+'!':x[1].got?x[1].got:x[1].text?x[1].text:use?(S[item]?S[item].icon+' '+S[item].name+' is on!':'On!'):'Bought! Use it from the ⚡ Power-ups bar.');})
    .catch(function(){toast('Could not reach the server.');});
+ }
+ function activeEffects(){
+  var P=window.QuizVoltPower,info=P&&P.info();if(!info||info.mode!==0||ME!=='student'||!home||!home.on)return;
+  var k=info.id+':'+info.i;
+  if(home.on.slow&&info.timer&&!info.feedback&&!slowDone[k]){slowDone[k]=1;if(P.addTime(Math.round(info.timer*0.5)))toast('⏳ Slow motion: +'+Math.round(info.timer*0.5)+' s');}
+  if(home.on.autoretry&&info.feedback&&info.last>=1&&info.last<=3&&info.i<info.total-1){var n=autoUsed[info.id]||0;if(n<3&&!autoUsed[k]){autoUsed[k]=1;autoUsed[info.id]=n+1;toast('🔁 Auto second chance ('+(n+1)+'/3): try again!');setTimeout(function(){P.retry();},1100);}}
  }
  function checkBreak(){
   var P=window.QuizVoltPower,info=P&&P.info();if(!info||info.mode!==0||ME!=='student'||!info.feedback||info.total<6)return;
@@ -1080,7 +1131,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
    var lobby=document.body.className==='lobby'&&$('main.lobbyBody');
    if(lobby&&home&&!$('#aaTop')){var t=topHtml();if(t){var d=document.createElement('div');d.id='aaTop';d.innerHTML=t;lobby.parentNode.insertBefore(d,lobby);}}
    if(document.body.className==='playing'&&$('main.arena')&&!$('#aaPow'))paintPow();
-   if(document.body.className==='playing')checkBreak();
+   if(document.body.className==='playing'){checkBreak();activeEffects();}
    var res=$('main.page.results');
    if(!CAN_CLASS){var act=$('.mode.active[data-i="3"]'),pr=$('.mode[data-i="0"]');if(act&&pr)setTimeout(function(){pr.click();},0);}
    if(res&&CAN_CLASS&&!$('#aaReview')&&!res.dataset.aaRv){res.dataset.aaRv='1';
@@ -1113,6 +1164,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   if(t.dataset.aapow){usePow(t.dataset.aapow);return;}
   if(t.dataset.aabuy){buy(t.dataset.aabuy,false);return;}
   if(t.dataset.aause){buy(t.dataset.aause,true);return;}
+  if(t.dataset.aaspin){buy('',false,true);return;}
   if(t.id==='aaShopClose'){closeShop();return;}
   if(t.dataset.aaq!=null){answerQotd(+t.dataset.aaq);return;}
   if(t.dataset.aaqs!=null){qSub=+t.dataset.aaqs;paintQ();return;}
@@ -1140,7 +1192,7 @@ async function getBank() {
   if (!r.ok) throw new Error("bank");
   BANK = await r.json(); BANK_AT = Date.now(); return BANK;
 }
-const LIVE_POWERS = { fifty: "50:50", hint: "Hint", time: "+15 s", stop: "Stop time", double: "Double points" };
+const LIVE_POWERS = { fifty: "50:50", remove1: "Remove one", hint: "Hint", time: "+15 s", stop: "Stop time", double: "Double points", shield: "Shield", speed: "Speed boost", hide: "Hide my score" };
 const rid = n => { const b = new Uint8Array(n); crypto.getRandomValues(b); return hex(b); };
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 async function livePlayers(store, code) {
@@ -1162,7 +1214,7 @@ async function liveAnswers(store, code, qi) {
 }
 function livePublic(m, players, answered) {
   const inP = players.filter(p => p.status === "in");
-  const ranked = inP.map(p => ({ pid: p.pid, name: p.name, score: (m.scores || {})[p.pid] || 0 })).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const ranked = inP.map(p => ({ pid: p.pid, name: p.hidden && m.phase !== "end" ? "🤫 Hidden player" : p.name, score: (m.scores || {})[p.pid] || 0 })).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   ranked.forEach((p, i) => { p.rank = i && p.score === ranked[i - 1].score ? ranked[i - 1].rank : i + 1; });
   const q = m.qi >= 0 && m.qi < m.qs.length ? m.qs[m.qi] : null;
   return {
@@ -1183,7 +1235,7 @@ async function liveReveal(store, m, players) {
     if (!a) { last[p.pid] = { ok: false, pts: 0, c: -1 }; continue; }
     counts[a.c]++;
     const ok = a.c === q.correct, limit = m.secs * 1000 + (a.ext || 0);
-    const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - a.t / limit)) * (a.x2 ? 2 : 1)) : 0;
+    const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - a.t / limit) * (a.speed ? 2 : 1)) * (a.x2 ? 2 : 1)) : (a.shield ? 200 : 0);
     m.scores[p.pid] = (m.scores[p.pid] || 0) + pts;
     if (ok) m.right[p.pid] = (m.right[p.pid] || 0) + 1;
     last[p.pid] = { ok, pts, c: a.c };
@@ -1301,7 +1353,7 @@ async function liveApi(request, store, url, path) {
     if (await getJSON(store, aKey, null)) return json({ error: "You already answered." }, 409);
     const t = Date.now() - meta.qStart;
     if (Date.now() > meta.deadline + (pw.ext || 0)) return json({ error: "Time is up for this question." }, 409);
-    await store.setJSON(aKey, { c, t: Math.max(0, t), ext: pw.ext || 0, x2: !!pw.x2 });
+    await store.setJSON(aKey, { c, t: Math.max(0, t), ext: pw.ext || 0, x2: !!pw.x2, shield: !!pw.shield, speed: !!pw.speed });
     return json({ ok: true });
   }
   if (path === "/__live/power" && request.method === "POST") {
@@ -1315,7 +1367,10 @@ async function liveApi(request, store, url, path) {
     w.inv[item]--; await store.setJSON("wallet/" + p.user, w);
     pw.used = { ...(pw.used || {}), [item]: 1 };
     const out = { ok: true, inv: w.inv };
-    if (item === "fifty") { const wrong = shuffled([0, 1, 2, 3].filter(i => i !== q.correct)).slice(0, 2); out.hide = wrong; }
+    if (item === "fifty" || item === "remove1") { const gone = (pw.gone || []); const wrong = shuffled([0, 1, 2, 3].filter(i => i !== q.correct && !gone.includes(i))).slice(0, item === "fifty" ? 2 : 1); pw.gone = gone.concat(wrong); out.hide = pw.gone; }
+    if (item === "shield") pw.shield = true;
+    if (item === "speed") pw.speed = true;
+    if (item === "hide") { p.hidden = true; await store.setJSON("live/" + code + "/p/" + p.pid, p); out.text = "🤫 Your name is hidden until the end."; }
     if (item === "hint") out.hint = "Topic: " + q.topic + (q.page ? " · textbook page " + q.page : "");
     if (item === "time" || item === "stop") { pw.ext = (pw.ext || 0) + (item === "time" ? 15000 : 30000); out.deadline = meta.deadline + pw.ext; }
     if (item === "double") pw.x2 = true;
@@ -1393,15 +1448,21 @@ export async function handle(request, store) {
     row.qn = qa.length;
     try { await applyAnswers(store, id, qa.slice(earlier?.qn || 0)); } catch (e) {}
     const isPractice = row.source === "Practice" || (row.source === "AICE" && (row.mode || "Practice") === "Practice");
-    if (earlier && earlier.x2) row.x2 = true;
+    if (earlier) { for (const k of ["x2", "x3", "c2"]) if (earlier[k]) row[k] = true; }
     else if (isPractice) {
-      const w = await getWallet(store, id);
-      if (w.doubleNext) { row.x2 = true; w.doubleNext = false; await store.setJSON("wallet/" + id, w); }
+      const w = await getWallet(store, id), on = w.on; let changed = false;
+      if (on.triple) { row.x3 = true; delete on.triple; changed = true; }
+      else if (on.double) { row.x2 = true; delete on.double; changed = true; }
+      if (on.chapter && on.chapter.ch === row.ch) { if (!row.x3) row.x2 = true; delete on.chapter; changed = true; }
+      if (on.booster) { row.c2 = true; delete on.booster; changed = true; }
+      if (on.slow) { delete on.slow; changed = true; }
+      if (on.autoretry) { delete on.autoretry; changed = true; }
+      if (changed) await store.setJSON("wallet/" + id, w);
     }
     list.push(row);
     if (list.length > MAX_RESULTS) list = list.slice(-MAX_RESULTS);
     await store.setJSON(key, list);
-    return json({ saved: true, x2: !!row.x2 });
+    return json({ saved: true, x2: !!row.x2, x3: !!row.x3, c2: !!row.c2 });
   }
   if (path === "/__api/my-results") {
     let list = [];
@@ -1412,37 +1473,68 @@ export async function handle(request, store) {
 
 
   if (path === "/__api/wallet") {
-    const c = await coinsOf(store, id);
-    return json({ coins: c.coins, earned: c.earned, spent: c.spent, inv: c.wallet.inv, doubleNext: !!c.wallet.doubleNext, frozen: (c.wallet.frozen || []).slice(-10), shop: SHOP });
+    const c = await coinsOf(store, id), w = c.wallet;
+    return json(walletView(c, w));
   }
-  if (path === "/__api/shop" && request.method === "POST") {
+  if ((path === "/__api/shop" || path === "/__api/spin") && request.method === "POST") {
     if (account.role !== "student" && account.role !== "admin") return json({ error: "Only students collect coins." }, 403);
-    let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
+    let b = {}; try { b = await request.json(); } catch (e) {}
+    const c = await coinsOf(store, id), w = c.wallet;
+    if (path === "/__api/spin") {
+      const today = dayKey(Date.now());
+      if (w.spin === today) return json({ error: "You already spun today. Come back tomorrow!" }, 409);
+      w.spin = today;
+      const prize = pickWeighted(SPIN); let text;
+      if (prize[0] === "c") { const n = +prize.slice(1); w.spent -= n; text = "🪙 " + n + " coins"; }
+      else { w.inv[prize] = (w.inv[prize] || 0) + 1; text = SHOP[prize].icon + " 1 free " + SHOP[prize].name; }
+      await store.setJSON("wallet/" + id, w);
+      return json({ ok: true, prize, text, ...walletView(await coinsOf(store, id), w) });
+    }
     const item = String(b.item || ""), qty = Math.max(1, Math.min(10, Math.trunc(Number(b.qty) || 1)));
     if (!SHOP[item]) return json({ error: "That power-up does not exist." }, 400);
-    const c = await coinsOf(store, id), w = c.wallet, cost = SHOP[item].price * qty;
+    const cost = SHOP[item].price * qty;
     if (item === "freeze" && (w.inv.freeze || 0) + qty > 3) return json({ error: "You can hold at most 3 streak freezes." }, 400);
     if (c.coins < cost) return json({ error: `You need ${cost} coins but have ${c.coins}.`, coins: c.coins }, 400);
-    w.spent += cost; w.inv[item] = (w.inv[item] || 0) + qty;
+    w.spent += cost;
+    let got = null;
+    if (item === "bank") { for (let i = 0; i < qty; i++) w.bank = (w.bank || []).concat({ due: new Date(Date.now() + 3 * 86400e3).toISOString(), amt: 60 }); got = "🏦 60 coins come back on " + dayKey(Date.now() + 3 * 86400e3); }
+    else if (item === "mystery") { const g = []; for (let i = 0; i < qty; i++) { const x = pickWeighted(BOX); w.inv[x] = (w.inv[x] || 0) + 1; g.push(SHOP[x].icon + " " + SHOP[x].name); } got = "🎁 You got: " + g.join(", "); }
+    else w.inv[item] = (w.inv[item] || 0) + qty;
     await store.setJSON("wallet/" + id, w);
-    return json({ ok: true, coins: c.coins - cost, inv: w.inv, doubleNext: !!w.doubleNext });
+    return json({ ok: true, got, ...walletView(await coinsOf(store, id), w) });
   }
   if (path === "/__api/power" && request.method === "POST") {
     let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
-    const item = String(b.item || "");
-    if (!SHOP[item] || item === "freeze") return json({ error: "That power-up can't be used like this." }, 400);
+    const item = String(b.item || ""), S = SHOP[item];
+    if (!S || !(S.kind === "q" || S.kind === "use")) return json({ error: S && S.kind === "live" ? "That power-up only works in a Live Quiz." : "That power-up can't be used like this." }, 400);
     const w = await getWallet(store, id);
-    if (!(w.inv[item] > 0)) return json({ error: `You have no ${SHOP[item].name} left. Buy more in the shop.` }, 400);
-    if (item === "double" && w.doubleNext) return json({ error: "Double points is already on for your next practice test." }, 400);
-    w.inv[item]--; if (item === "double") w.doubleNext = true;
+    if (!(w.inv[item] > 0)) return json({ error: `You have no ${S.name} left. Buy more in the shop.` }, 400);
+    const out = { ok: true };
+    if (S.kind === "use") {
+      if (item === "streak") {
+        const today = dayKey(Date.now());
+        if ((w.boosted || []).includes(today)) return json({ error: "Streak boost is already on for today." }, 400);
+        w.boosted = (w.boosted || []).concat(today).slice(-60);
+      } else {
+        if (w.on[item]) return json({ error: `${S.name} is already on for your next practice test.` }, 400);
+        if (item === "chapter") {
+          const sm = summarize(await getJSON(store, "results/" + id, []));
+          const weakest = sm.weak[0] || sm.chapters.find(x => x.ch != null);
+          if (!weakest || weakest.ch == null) return json({ error: "Finish a few tests first, so we know your weakest chapter." }, 400);
+          w.on.chapter = { ch: weakest.ch, name: weakest.chapter, subject: weakest.subject };
+          out.text = "📚 Chapter master is on for " + weakest.chapter + " (" + weakest.subject + ")";
+        } else w.on[item] = true;
+      }
+    }
+    w.inv[item]--;
     await store.setJSON("wallet/" + id, w);
-    return json({ ok: true, inv: w.inv, doubleNext: !!w.doubleNext });
+    return json({ ...out, ...walletView(await coinsOf(store, id), w) });
   }
   if (path === "/__api/summary") {
     const want = url.searchParams.get("id");
     const target = account.role === "admin" && want ? normal(want) : id;
     const [rows, w] = await Promise.all([getJSON(store, "results/" + target, []), getWallet(store, target)]);
-    return json({ ...summarize(rows, w.frozen), rows: rows.slice(-300).reverse() });
+    return json({ ...summarize(rows, w.frozen, w.boosted), rows: rows.slice(-300).reverse() });
   }
   if (path === "/__api/mistakes") {
     const m = await getJSON(store, "mistakes/" + id, {});
@@ -1491,9 +1583,9 @@ export async function handle(request, store) {
     const w = await getWallet(store, id);
     const froze = useFreezes(rows, w);
     if (froze) await store.setJSON("wallet/" + id, w);
-    const coins = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - w.spent);
-    return json({ announcement: ann, assignments: mineList, streak: summarize(rows, w.frozen).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today,
-      coins, inv: w.inv, doubleNext: !!w.doubleNext, froze, canHost: canHost(account), shop: SHOP });
+    const coins = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - spentOf(w));
+    return json({ announcement: ann, assignments: mineList, streak: summarize(rows, w.frozen, w.boosted).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today,
+      coins, inv: w.inv, on: w.on, doubleNext: !!w.on.double, froze, canHost: canHost(account), shop: SHOP });
   }
   if (path === "/__api/qotd" && request.method === "POST") return json({ error: "Questions of the day are switched off." }, 410);
   if (false) {

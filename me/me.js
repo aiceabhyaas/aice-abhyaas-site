@@ -179,7 +179,13 @@
     h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">⚠️ Report</button></span>' + (answered ? '<button class="primary" data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
     app.innerHTML = h;
   }
-  function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; if ((q.gone && q.gone[k]) || q.ban === k) return; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); }
+  function autoRetry(z, q) {
+    if (!HOME || !HOME.on || !HOME.on.autoretry || z.i + 1 >= z.qs.length || q.order[z.picked] === 0) return;
+    z.auto = z.auto || 0; if (z.auto >= 3 || q.autoDone) return; z.auto++; q.autoDone = 1;
+    toast('🔁 Auto second chance (' + z.auto + '/3): try again!');
+    setTimeout(function () { if (P !== z) return; q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; renderQuiz(); }, 1200);
+  }
+  function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; if ((q.gone && q.gone[k]) || q.ban === k) return; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); autoRetry(z, q); }
   function finish() {
     var z = P, n = z.answers.filter(function (a) { return a != null; }).length;
     z.qs = z.qs.slice(0, n); z.i = n;
@@ -200,14 +206,16 @@
 
   // ---- coins and power-ups ----
   var WAL = null, shopTimer = 0;
-  var POWS = { fifty: ['✂️', '50:50'], hint: ['💡', 'Hint'], retry: ['🔁', 'Second chance'] };
+  var POWS = { fifty: ['✂️', '50:50'], remove1: ['🪓', 'Remove one'], hint: ['💡', 'Hint'], peek: ['👀', 'Class peek'], swap: ['🔄', 'Swap'], retry: ['🔁', 'Second chance'] };
+  var KIND = { q: 'Use during a question', use: 'Switch on for your next test', auto: 'Works by itself', bank: 'Save coins', box: 'Surprise', live: 'Live Quiz only' };
   function paintCoins() { var c = $('#coins'); if (c && HOME) c.textContent = '🪙 ' + (HOME.coins || 0) + (HOME.doubleNext ? ' · ✖️2 on' : ''); }
-  function loadWallet() { return api('/__api/wallet').then(function (w) { WAL = w; if (HOME) { HOME.coins = w.coins; HOME.inv = w.inv; HOME.doubleNext = w.doubleNext; paintCoins(); } return w; }); }
+  function applyW(w) { WAL = w; if (HOME) { HOME.coins = w.coins; HOME.inv = w.inv; HOME.on = w.on || {}; HOME.doubleNext = w.doubleNext; paintCoins(); } return w; }
+  function loadWallet() { return api('/__api/wallet').then(applyW); }
   function powBar(z, q, answered) {
     if (!HOME || HOME.role !== 'student') return '';
     var inv = HOME.inv || {}, last = z.i + 1 >= z.qs.length, wrongNow = answered && q.order[z.picked] !== 0, h = '';
     q.used = q.used || {};
-    ['fifty', 'hint', 'retry'].forEach(function (it) {
+    ['fifty', 'remove1', 'hint', 'peek', 'swap', 'retry'].forEach(function (it) {
       if (it === 'retry' ? !(wrongNow && !last) : answered) return;
       var n = inv[it] || 0;
       h += '<button class="tool" data-pow="' + it + '"' + (n <= 0 || q.used[it] ? ' disabled' : '') + '>' + POWS[it][0] + ' ' + POWS[it][1] + ' <b>' + n + '</b></button>';
@@ -219,24 +227,47 @@
     var z = P; if (!z) return; var q = z.qs[z.i]; q.used = q.used || {}; if (q.used[it]) return; q.used[it] = 1;
     api('/__api/power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: it }) }).then(function (r) {
       HOME.inv = r.inv;
-      if (it === 'fifty') { var wrong = []; q.order.forEach(function (oi, k) { if (oi !== 0) wrong.push(k); }); q.gone = {}; shuffle(wrong).slice(0, 2).forEach(function (k) { q.gone[k] = 1; }); }
+      if (it === 'fifty' || it === 'remove1') { var wrong = []; q.gone = q.gone || {}; q.order.forEach(function (oi, k) { if (oi !== 0 && !q.gone[k]) wrong.push(k); }); shuffle(wrong).slice(0, it === 'fifty' ? 2 : 1).forEach(function (k) { q.gone[k] = 1; }); }
+      if (it === 'peek') { return api('/__api/qstats?ch=' + q.c).then(function (st) { var e = st && st[q.q]; q.hint = e && e[1] ? '👀 The class got this right <b>' + Math.round(e[0] / e[1] * 100) + '%</b> of the time (' + e[1] + ' tries).' : '👀 Nobody in the class has tried this question yet.'; if (P === z) renderQuiz(); }); }
+      if (it === 'swap') {
+        var ch = BANK.chapters[q.c], used = {}; z.qs.forEach(function (x) { if (x.c === q.c) used[x.q] = 1; });
+        var pool = []; ch.q.forEach(function (row, k) { if (!row[4] && !used[k]) pool.push(k); });
+        if (!pool.length) { toast('No other questions left in this chapter.'); }
+        else { var nq = pool[Math.floor(Math.random() * pool.length)]; z.qs[z.i] = { c: q.c, q: nq, row: ch.q[nq], order: shuffle([0, 1, 2, 3]) }; toast('🔄 New question!'); }
+      }
       if (it === 'hint') { var ch = BANK.chapters[q.c]; q.hint = '💡 Topic: <b>' + esc(q.row[5] || ch.title) + '</b> · ' + esc(BANK.subjects[ch.subject]) + (q.row[0] ? ' textbook page ' + esc(q.row[0]) : ''); }
       if (it === 'retry') { q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; }
       if (P === z) renderQuiz();
     }).catch(function (e) { q.used[it] = 0; toast(e && e.message ? e.message : 'Could not use it.'); });
   }
+  function onList(w) {
+    var on = w.on || {}, a = [];
+    if (on.double) a.push('✖️2 Double'); if (on.triple) a.push('🔥 Triple'); if (on.chapter) a.push('📚 Chapter master (' + esc(on.chapter.name) + ')'); if (on.booster) a.push('💰 Coin booster'); if (on.slow) a.push('⏳ Slow motion'); if (on.autoretry) a.push('🔁 Auto second chance'); if (w.boostToday) a.push('🔥 Streak boost today');
+    return a;
+  }
   function shopHtml(w) {
-    var S = w.shop || {}, h = '';
-    Object.keys(S).forEach(function (k) { var it = S[k], own = (w.inv && w.inv[k]) || 0;
-      h += '<div class="item"><div><b>' + it.icon + ' ' + esc(it.name) + '</b><span class="price">🪙 ' + it.price + '</span></div><p class="muted">' + esc(it.about) + '</p><p>You have: <b>' + own + '</b></p><button class="primary" data-buy="' + k + '"' + (w.coins < it.price ? ' disabled' : '') + '>Buy</button>' + (k === 'double' && own > 0 && !w.doubleNext ? ' <button class="tool" data-use="double">Turn on for next test</button>' : '') + '</div>'; });
-    return '<p class="muted">' + (w.doubleNext ? '✖️2 <b>Double points is ON</b> for your next practice test. ' : '') + 'You earn 1 coin for every leaderboard point. Spending coins never lowers your points.</p><div class="shop">' + h + '</div>';
+    var S = w.shop || {}, on = w.on || {}, groups = {}, h = '';
+    Object.keys(S).forEach(function (k) { (groups[S[k].kind] = groups[S[k].kind] || []).push(k); });
+    var act = onList(w);
+    h += '<div class="row spread" style="margin:8px 0"><span class="muted">' + (act.length ? '<b>On for your next test:</b> ' + act.join(' · ') : 'You earn 1 coin for every leaderboard point. Spending coins never lowers your points.') + '</span>' + (w.spunToday ? '<span class="muted">🎟️ Spun today</span>' : '<button class="primary" data-spin="1">🎟️ Free daily spin</button>') + '</div>';
+    if (w.bank && w.bank.length) h += '<p class="muted">🏦 Saved: ' + w.bank.map(function (d) { return d.amt + ' coins on ' + d.due.slice(0, 10); }).join(', ') + '</p>';
+    ['q', 'use', 'auto', 'bank', 'box', 'live'].forEach(function (kind) {
+      if (!groups[kind]) return;
+      h += '<h3>' + KIND[kind] + '</h3><div class="shop">';
+      groups[kind].forEach(function (k) { var it = S[k], own = (w.inv && w.inv[k]) || 0, isOn = k === 'streak' ? w.boostToday : !!on[k];
+        h += '<div class="item"><div><b>' + it.icon + ' ' + esc(it.name) + '</b><span class="price">🪙 ' + it.price + '</span></div><p class="muted">' + esc(it.about) + '</p>' + (kind === 'bank' || kind === 'box' ? '' : '<p>You have: <b>' + own + '</b></p>') +
+          '<button class="primary" data-buy="' + k + '"' + (w.coins < it.price ? ' disabled' : '') + '>' + (kind === 'box' ? 'Open' : kind === 'bank' ? 'Save 50' : 'Buy') + '</button>' +
+          (kind === 'use' && own > 0 && !isOn ? ' <button class="tool" data-use="' + k + '">' + (k === 'streak' ? 'Use today' : 'Turn on') + '</button>' : '') + (kind === 'use' && isOn ? ' <b class="ok">✓ On</b>' : '') + '</div>'; });
+      h += '</div>';
+    });
+    return h;
   }
   function renderPower() {
     app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p class="muted">Loading…</p></div>';
     loadWallet().then(function (w) {
       if (tab !== 'power') return;
       app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><div class="row"><span class="big" style="font-size:2rem">🪙 ' + w.coins + '</span><span class="muted">Earned ' + w.earned + ' · Spent ' + w.spent + '</span></div>' + shopHtml(w) +
-        '<h2>How to use them</h2><ul class="muted"><li><b>50:50, Hint, Stop time, +15 s and Second chance</b>: tap them in the ⚡ bar under a question, in the AICE quiz (Practice mode) and on the practice page here.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the shop once.</li><li><b>Streak freeze</b> works by itself if you miss a day.</li><li>In a Live Quiz they work too, unless the host turns on <b>Test mode</b>.</li></ul></div>';
+        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the ⚡ bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the shop once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
     }).catch(function () { app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
   }
   function openShop(isBreak) {
@@ -247,11 +278,12 @@
     else $('#shopClose').textContent = 'Close';
   }
   function closeShop() { clearInterval(shopTimer); $('#shop').hidden = true; if (tab === 'practice' && P) renderQuiz(); }
-  function buy(item, use) {
-    api(use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
-      .then(function () { return loadWallet(); })
-      .then(function (w) { toast(use ? '✖️2 Double points is on for your next practice test!' : 'Bought!'); if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
-      .catch(function (e) { toast(e && e.message ? e.message : 'Could not buy it.'); });
+  function buy(item, use, spin) {
+    api(spin ? '/__api/spin' : use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
+      .then(function (r) { var w = applyW(r), S = w.shop || {};
+        toast(spin ? '🎟️ You won ' + r.text + '!' : r.got ? r.got : r.text ? r.text : use ? (S[item] ? S[item].icon + ' ' + S[item].name + ' is on!' : 'On!') : 'Bought!');
+        if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
+      .catch(function (e) { toast(e && e.message ? e.message : 'Could not do that.'); });
   }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 3200); }
 
@@ -361,6 +393,7 @@
     if (b.dataset.pow) { usePow(b.dataset.pow); return; }
     if (b.dataset.buy) { buy(b.dataset.buy, false); return; }
     if (b.dataset.use) { buy(b.dataset.use, true); return; }
+    if (b.dataset.spin) { buy('', false, true); return; }
     if (b.id === 'shopClose') { closeShop(); return; }
     if (b.dataset.replay) { replayRun(b.dataset.replay); return; }
     if (b.dataset.practise != null) { pre = +b.dataset.practise; pdiff = 'Mixed'; setTab('practice'); return; }

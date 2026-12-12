@@ -5,7 +5,7 @@
   var app = document.getElementById('app'), $ = function (s) { return document.querySelector(s); };
   var Q = new URLSearchParams(location.search), HOSTING = Q.get('host') === '1';
   var ME = null, BANK = null, timer = 0, tick = 0, offset = 0, last = null;
-  var POW = { fifty: ['✂️', '50:50'], hint: ['💡', 'Hint'], time: ['⏱️', '+15 s'], stop: ['⏸️', 'Stop time'], double: ['✖️2', 'Double'] };
+  var POW = { fifty: ['✂️', '50:50'], remove1: ['🪓', 'Remove one'], hint: ['💡', 'Hint'], time: ['⏱️', '+15 s'], stop: ['⏸️', 'Stop time'], double: ['✖️2', 'Double'], speed: ['⚡', 'Speed boost'], shield: ['🛡️', 'Shield'], hide: ['🤫', 'Hide me'] };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 3200); }
   function api(u, body) {
@@ -179,6 +179,9 @@
       if (r.hint) mp.hint = r.hint;
       if (r.deadline) mp.ext = r.deadline - s.deadline;
       if (item === 'double') toast('✖️2 This question counts double for you!');
+      if (item === 'speed') toast('⚡ Your speed bonus counts double on this question!');
+      if (item === 'shield') toast('🛡️ Shield on: a wrong answer still gives 200 points.');
+      if (r.text) toast(r.text);
       playerDrawn = ''; drawPlayer(s);
     }).catch(function (e) { mp.used[item] = 0; toast(e.message); playerDrawn = ''; drawPlayer(s); });
   }
