@@ -2,6 +2,7 @@
 (function () {
   if (window.AA) return;
   var API = 'https://btvnhucnmezexzcwawri.supabase.co/functions/v1/api';
+  var RPC = 'https://btvnhucnmezexzcwawri.supabase.co/rest/v1/rpc/live_get', PUBKEY = 'sb_publishable_RdI-L0quKgux44WRjCLLog_T5VE0i_C';
   var me = document.currentScript, BASE = new URL('.', me.src).pathname;          // site folder, e.g. "/" or "/aice-abhyaas-site/"
   var MODE = me.getAttribute('data-mode') || 'page';                               // quiz | me | app
   var KEY = 'aa.token';
@@ -15,7 +16,9 @@
     return p;
   }
   function go(p) { if (p === '/__logout') { setToken(''); p = '/__login'; } location.href = url(p); }
-  window.AA = { API: API, BASE: BASE, url: url, go: go, token: token };
+  window.AA = { API: API, BASE: BASE, url: url, go: go, token: token,
+    // Live Quiz: read a game's public screen straight from the database (free, no server call)
+    livePub: function (code) { return realFetch(RPC, { method: 'POST', headers: { apikey: PUBKEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_code: code }) }).then(function (r) { return r.ok ? r.json() : null; }); } };
   // Back/forward can show an old copy of a page (e.g. the sign-in form with its button still disabled). Always load it fresh.
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
@@ -98,6 +101,8 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadApp); else loadApp();
     return;
   }
+
+  if (MODE === 'live') return;   // the Live Quiz page lets guests in; it checks sign-in itself
 
   // ---- quiz page and My progress: must be signed in ----
   if (!token()) { document.documentElement.style.visibility = 'hidden'; go('/__login?next=' + encodeURIComponent(here())); return; }

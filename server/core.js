@@ -253,7 +253,7 @@ ${u.role === "student" || u.role === "teacher" ? `<form method="post" action="/_
 
   const userOptions = ids.map(id => `<option value="${esc(id)}">${esc(display(id))} – ${esc(users[id].name)}</option>`).join("");
   const body = `<div class="wrap"><div class="top"><div class="brand">${BOOK}AICE Abhyaas · Admin</div>
-<div class="nav"><a class="lnk" href="#overview">Overview</a><a class="lnk" href="#assign">Assigned tests</a><a class="lnk" href="#reports">Reports</a><a class="lnk" href="#accounts">Accounts</a><a class="lnk" href="#signins">Sign-ins</a><a class="lnk" href="#scores">Scores</a><a class="lnk" href="/__hub">Home</a><a class="lnk" href="/__logout">Sign out</a></div></div>
+<div class="nav"><a class="lnk" href="#overview">Overview</a><a class="lnk" href="#assign">Assigned tests</a><a class="lnk" href="#reports">Reports</a><a class="lnk" href="#accounts">Accounts</a><a class="lnk" href="#signins">Sign-ins</a><a class="lnk" href="#scores">Scores</a><a class="lnk" href="/live.html?host=1">🎮 Host Live Quiz</a><a class="lnk" href="/__hub">Home</a><a class="lnk" href="/__logout">Sign out</a></div></div>
 ${message ? `<div class="${isError ? "err" : "ok"} msg" role="${isError ? "alert" : "status"}">${esc(message)}</div>` : ""}
 <div class="stats"><div class="stat"><b>${ids.filter(i => users[i].role === "student").length}</b><span>Students</span></div><div class="stat"><b>${ids.filter(i => users[i].blocked).length}</b><span>Blocked</span></div>
 <div class="stat"><b>${signedToday}</b><span>Signed in today</span></div><div class="stat"><b>${results.length}</b><span>Tests finished</span></div>
@@ -449,9 +449,9 @@ function pointRows(rows) {
   const seen = new Set(), out = [];
   for (const r of rows.slice().sort((a, b) => (a.time < b.time ? -1 : 1))) {
     if (!r || !r.total) continue;
-    const practice = r.source === "Practice" || r.source === "QOTD" || (r.source === "AICE" && (r.mode || "Practice") === "Practice");
+    const practice = r.source === "Practice" || r.source === "QOTD" || r.source === "Live" || (r.source === "AICE" && (r.mode || "Practice") === "Practice");
     if (!practice) continue;
-    const what = r.source === "AICE" ? "A" + r.ch + "." + r.test : r.source === "QOTD" ? "Q" + (r.runId || "") : "P" + (r.ch ?? "m") + "." + (r.difficulty || "");
+    const what = r.source === "AICE" ? "A" + r.ch + "." + r.test : r.source === "QOTD" || r.source === "Live" ? "Q" + (r.runId || "") : "P" + (r.ch ?? "m") + "." + (r.difficulty || "");
     const key = r.user + "|" + dayKey(r.time) + "|" + what;
     if (seen.has(key)) continue;
     seen.add(key); out.push(r);
@@ -791,7 +791,7 @@ async function adminAction(store, users, adminId, f) {
 function quizExtras(id, account) {
   const admin = account.role === "admin";
   return `<div id="aaHello" role="status"><b>Hi, ${esc(account.name)}!</b> Welcome to AICE Abhyaas.</div>
-<div id="aaBar"><a href="/__account" title="My account and sign out">👤 ${esc(account.name)}</a><a href="/me/" class="aaN">📊 My progress</a>${account.role === "student" ? '<a href="/me/#power" id="aaCoins" title="Your coins: spend them in the power-up shop">🪙 …</a>' : ""}<button type="button" id="aaSuggest">💡 Suggestion</button>${admin ? '<a href="/__admin">⚙️ Admin</a>' : ""}</div>
+<div id="aaBar"><a href="/__account" title="My account and sign out">👤 ${esc(account.name)}</a><a href="/me/" class="aaN">📊 My progress</a>${account.role === "student" ? '<a href="/me/#power" id="aaCoins" title="Your coins: spend them in the power-up shop">🪙 …</a>' : ""}${account.role !== "class" ? `<a href="/live.html${canHost(account) ? "?host=1" : ""}">🎮 ${canHost(account) ? "Host Live Quiz" : "Join Live Quiz"}</a>` : ""}<button type="button" id="aaSuggest">💡 Suggestion</button>${admin ? '<a href="/__admin">⚙️ Admin</a>' : ""}</div>
 <div id="aaPlay"><button type="button" id="aaReportBtn" title="Report a problem with this question">⚠️ Report</button><button type="button" id="aaProjBtn" title="Big screen mode for a projector">📽️ Projector</button></div>
 <div id="aaShop" class="aaShopWrap" hidden><div class="aaBox" role="dialog" aria-modal="true" aria-labelledby="aaShopT" style="max-width:720px"><div class="aaTop2"><h2 id="aaShopT" style="margin:0">⚡ Power-up shop</h2><span id="aaShopInfo"></span></div><div id="aaShopBody"></div><div style="text-align:right"><button type="button" id="aaShopClose">Back to quiz</button></div></div></div>
 <div id="aaModal" hidden><div class="aaBox" role="dialog" aria-modal="true" aria-labelledby="aaMT"><h2 id="aaMT"></h2><p id="aaMQ"></p>
@@ -1125,6 +1125,201 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
 }
 
 // ---------- main ----------
+// ---------- Live Quiz (host shows questions on the projector; players join with a 6-digit code) ----------
+// Players read the public game state straight from the database (function public.live_get), which costs nothing.
+// Only joining, answering, power-ups and the host's own screen go through this server.
+let BANK = null, BANK_AT = 0;
+async function getBank() {
+  if (BANK && Date.now() - BANK_AT < 3600e3) return BANK;
+  const r = await fetch(globalThis.AA_BANK_URL || "https://aiceabhyaas.github.io/aice-abhyaas-site/bank.json");
+  if (!r.ok) throw new Error("bank");
+  BANK = await r.json(); BANK_AT = Date.now(); return BANK;
+}
+const LIVE_POWERS = { fifty: "50:50", hint: "Hint", time: "+15 s", stop: "Stop time", double: "Double points" };
+const rid = n => { const b = new Uint8Array(n); crypto.getRandomValues(b); return hex(b); };
+function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+async function livePlayers(store, code) {
+  const { blobs } = await store.list({ prefix: "live/" + code + "/p/" });
+  const keys = blobs.map(b => b.key), out = [];
+  if (!keys.length) return out;
+  const got = store.getMany ? await store.getMany(keys) : Object.fromEntries(await Promise.all(keys.map(async k => [k, await store.get(k)])));
+  for (const k of keys) { try { out.push(JSON.parse(got[k])); } catch (e) {} }
+  return out.sort((a, b) => (a.joined < b.joined ? -1 : 1));
+}
+async function liveAnswers(store, code, qi) {
+  const pre = "live/" + code + "/a/" + qi + "/";
+  const { blobs } = await store.list({ prefix: pre });
+  const keys = blobs.map(b => b.key), out = {};
+  if (!keys.length) return out;
+  const got = store.getMany ? await store.getMany(keys) : Object.fromEntries(await Promise.all(keys.map(async k => [k, await store.get(k)])));
+  for (const k of keys) { try { out[k.slice(pre.length)] = JSON.parse(got[k]); } catch (e) {} }
+  return out;
+}
+function livePublic(m, players, answered) {
+  const inP = players.filter(p => p.status === "in");
+  const ranked = inP.map(p => ({ pid: p.pid, name: p.name, score: (m.scores || {})[p.pid] || 0 })).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  ranked.forEach((p, i) => { p.rank = i && p.score === ranked[i - 1].score ? ranked[i - 1].rank : i + 1; });
+  const q = m.qi >= 0 && m.qi < m.qs.length ? m.qs[m.qi] : null;
+  return {
+    code: m.code, v: Date.now(), now: Date.now(), phase: m.phase, qi: m.qi, total: m.qs.length, secs: m.secs, testMode: !!m.testMode,
+    host: m.hostName, subject: m.subject, chapter: m.chapter,
+    q: q && m.phase !== "lobby" ? { prompt: q.prompt, opts: q.opts } : null,
+    deadline: m.deadline || 0, answered: answered || 0, count: inP.length,
+    players: ranked, pend: players.filter(p => p.status === "pending").map(p => p.pid), denied: players.filter(p => p.status === "denied").map(p => p.pid),
+    reveal: m.phase === "reveal" || m.phase === "end" ? (q ? { correct: q.correct, counts: m.counts || [0, 0, 0, 0], why: q.why || "" } : null) : null,
+    last: m.phase === "reveal" || m.phase === "end" ? (m.last || {}) : {},
+  };
+}
+async function liveReveal(store, m, players) {
+  const q = m.qs[m.qi], ans = await liveAnswers(store, m.code, m.qi), counts = [0, 0, 0, 0], last = {};
+  m.scores = m.scores || {}; m.right = m.right || {};
+  for (const p of players) if (p.status === "in") {
+    const a = ans[p.pid];
+    if (!a) { last[p.pid] = { ok: false, pts: 0, c: -1 }; continue; }
+    counts[a.c]++;
+    const ok = a.c === q.correct, limit = m.secs * 1000 + (a.ext || 0);
+    const pts = ok ? Math.round((500 + 500 * Math.max(0, 1 - a.t / limit)) * (a.x2 ? 2 : 1)) : 0;
+    m.scores[p.pid] = (m.scores[p.pid] || 0) + pts;
+    if (ok) m.right[p.pid] = (m.right[p.pid] || 0) + 1;
+    last[p.pid] = { ok, pts, c: a.c };
+  }
+  m.counts = counts; m.last = last; m.phase = "reveal";
+}
+async function liveSaveResults(store, m, players) {
+  for (const p of players) if (p.status === "in" && p.kind === "student" && p.user) {
+    const key = "results/" + p.user, list = await getJSON(store, key, []);
+    if (list.some(r => r.runId === "live-" + m.code)) continue;
+    const right = (m.right || {})[p.pid] || 0;
+    list.push({ time: new Date().toISOString(), source: "Live", runId: "live-" + m.code, subject: m.subject, chapter: m.chapter, ch: m.ch, test: m.test || null, mode: "Live quiz" + (m.testMode ? " (test mode)" : ""),
+      score: right, total: m.qs.length, answered: m.qs.length, wrong: m.qs.length - right, skipped: 0, timeout: 0, qn: 0 });
+    await store.setJSON(key, list.slice(-MAX_RESULTS));
+  }
+}
+async function liveSave(store, m, players, answered) {
+  await store.setJSON("live/" + m.code + "/meta", m);
+  await store.setJSON("livepub/" + m.code, livePublic(m, players, answered));
+}
+async function liveApi(request, store, url, path) {
+  const sessionId = await readSession(request);
+  const users = await loadUsers(store);
+  const me = sessionId && users[sessionId] && !users[sessionId].blocked ? { id: sessionId, ...users[sessionId] } : null;
+  let b = {};
+  if (request.method === "POST") { try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); } }
+  const code = String(b.code || url.searchParams.get("code") || "").replace(/\D/g, "").slice(0, 6);
+  const meta = code.length === 6 ? await getJSON(store, "live/" + code + "/meta", null) : null;
+  const isHost = m => me && m && (m.host === me.id || me.role === "admin");
+
+  if (path === "/__live/bank") return json({ ok: true });
+  if (path === "/__live/create" && request.method === "POST") {
+    if (!canHost(me)) return json({ error: "Only teachers and the admin (with “Can host” ticked) can host a Live Quiz." }, 403);
+    let bank; try { bank = await getBank(); } catch (e) { return json({ error: "Could not load the questions. Try again." }, 503); }
+    const ch = Math.trunc(Number(b.ch)), C = bank.chapters[ch];
+    if (!C || !C.number) return json({ error: "Choose a chapter." }, 400);
+    const count = Math.max(3, Math.min(30, Math.trunc(Number(b.count) || 10))), secs = Math.max(10, Math.min(90, Math.trunc(Number(b.secs) || 20)));
+    const test = Math.trunc(Number(b.test)) || 0;
+    const pool = test > 0 ? C.v[(test - 1) % C.v.length] : shuffled(C.q.map((_, i) => i));
+    const ids = []; for (const i of pool) { if (ids.length >= count) break; if (C.q[i] && !C.q[i][4] && !ids.includes(i)) ids.push(i); }
+    const qs = ids.map(i => { const r = C.q[i], order = shuffled([0, 1, 2, 3]); return { id: i, prompt: r[1], opts: order.map(o => r[2][o]), correct: order.indexOf(0), why: r[3] || "", topic: r[5] || C.title, page: r[0] || "" }; });
+    let c = ""; for (let k = 0; k < 20; k++) { c = String(100000 + Math.floor(Math.random() * 900000)); if (!(await getJSON(store, "live/" + c + "/meta", null))) break; }
+    const m = { code: c, host: me.id, hostName: me.name, created: new Date().toISOString(), ch, chapter: C.title, subject: bank.subjects[C.subject], test: test || null,
+      secs, testMode: !!b.testMode, qs, phase: "lobby", qi: -1, scores: {}, right: {} };
+    await liveSave(store, m, [], 0);
+    return json({ code: c });
+  }
+  if (path === "/__live/host") {
+    if (!meta) return json({ error: "No quiz with that code." }, 404);
+    if (!isHost(meta)) return json({ error: "Only the host can open this screen." }, 403);
+    const players = await livePlayers(store, code);
+    let answered = 0;
+    if (meta.phase === "question") {
+      const ans = await liveAnswers(store, code, meta.qi), inP = players.filter(p => p.status === "in");
+      answered = inP.filter(p => ans[p.pid]).length;
+      const pre = "live/" + code + "/w/" + meta.qi + "/", wk = (await store.list({ prefix: pre })).blobs.map(x => x.key);
+      const wv = wk.length ? (store.getMany ? await store.getMany(wk) : {}) : {};
+      const maxExt = Math.max(0, ...Object.values(wv).map(v => { try { return JSON.parse(v).ext || 0; } catch (e) { return 0; } }));
+      if ((inP.length && answered >= inP.length) || Date.now() > meta.deadline + maxExt + 1000) await liveReveal(store, meta, players);
+    }
+    await liveSave(store, meta, players, answered);
+    const view = livePublic(meta, players, answered);
+    view.pending = players.filter(p => p.status === "pending").map(p => ({ pid: p.pid, name: p.name }));
+    view.q = meta.qi >= 0 && meta.qs[meta.qi] ? { prompt: meta.qs[meta.qi].prompt, opts: meta.qs[meta.qi].opts } : null;
+    return json(view);
+  }
+  if (path === "/__live/act" && request.method === "POST") {
+    if (!meta) return json({ error: "No quiz with that code." }, 404);
+    if (!isHost(meta)) return json({ error: "Only the host can do that." }, 403);
+    const act = String(b.act || ""), players = await livePlayers(store, code);
+    if (act === "approve" || act === "deny" || act === "kick") {
+      const p = players.find(x => x.pid === b.pid); if (!p) return json({ error: "That player left." }, 404);
+      p.status = act === "approve" ? "in" : "denied";
+      await store.setJSON("live/" + code + "/p/" + p.pid, p);
+    } else if (act === "start" || act === "next") {
+      if (meta.phase === "question") await liveReveal(store, meta, players);
+      if (meta.qi + 1 >= meta.qs.length) { meta.phase = "end"; await liveSaveResults(store, meta, players); }
+      else { meta.qi++; meta.phase = "question"; meta.qStart = Date.now(); meta.deadline = meta.qStart + meta.secs * 1000 + 1500; meta.counts = null; meta.last = {}; }
+    } else if (act === "reveal") {
+      if (meta.phase === "question") await liveReveal(store, meta, players);
+    } else if (act === "end") {
+      if (meta.phase === "question") await liveReveal(store, meta, players);
+      meta.phase = "end"; await liveSaveResults(store, meta, players);
+    } else return json({ error: "Unknown action." }, 400);
+    await liveSave(store, meta, players, 0);
+    return json({ ok: true });
+  }
+  if (path === "/__live/join" && request.method === "POST") {
+    if (!meta) return json({ error: "No quiz with that code. Check the code on the screen." }, 404);
+    if (meta.phase === "end") return json({ error: "This quiz has already finished." }, 410);
+    let p;
+    if (me && me.role !== "class") {
+      const pid = "u-" + me.id, had = await getJSON(store, "live/" + code + "/p/" + pid, null);
+      p = had || { pid, name: me.name, kind: me.role === "student" ? "student" : "staff", user: me.id, status: "in", secret: rid(12), joined: new Date().toISOString() };
+      if (p.status === "denied") return json({ error: "The host removed you from this quiz." }, 403);
+    } else {
+      const name = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 24);
+      if (name.length < 2) return json({ error: "Type your name (at least 2 letters)." }, 400);
+      p = { pid: "g-" + rid(5), name: name + " (guest)", kind: "guest", status: "pending", secret: rid(12), joined: new Date().toISOString() };
+    }
+    await store.setJSON("live/" + code + "/p/" + p.pid, p);
+    return json({ pid: p.pid, secret: p.secret, status: p.status, name: p.name, kind: p.kind, testMode: !!meta.testMode });
+  }
+  // a player's own actions: checked with the secret given at join
+  const p = meta && b.pid ? await getJSON(store, "live/" + code + "/p/" + String(b.pid).slice(0, 40), null) : null;
+  if (!meta || !p || p.secret !== b.secret) return json({ error: "Please join the quiz again." }, 403);
+  if (p.status !== "in") return json({ error: p.status === "pending" ? "Wait for the host to let you in." : "The host removed you from this quiz." }, 403);
+  const qi = Math.trunc(Number(b.qi)), q = meta.qs[qi];
+  if (meta.phase !== "question" || qi !== meta.qi || !q) return json({ error: "That question is closed." }, 409);
+  const pwKey = "live/" + code + "/w/" + qi + "/" + p.pid, pw = await getJSON(store, pwKey, {});
+  if (path === "/__live/answer" && request.method === "POST") {
+    const c = Math.trunc(Number(b.c));
+    if (!(c >= 0 && c <= 3)) return json({ error: "Bad answer." }, 400);
+    const aKey = "live/" + code + "/a/" + qi + "/" + p.pid;
+    if (await getJSON(store, aKey, null)) return json({ error: "You already answered." }, 409);
+    const t = Date.now() - meta.qStart;
+    if (Date.now() > meta.deadline + (pw.ext || 0)) return json({ error: "Time is up for this question." }, 409);
+    await store.setJSON(aKey, { c, t: Math.max(0, t), ext: pw.ext || 0, x2: !!pw.x2 });
+    return json({ ok: true });
+  }
+  if (path === "/__live/power" && request.method === "POST") {
+    const item = String(b.item || "");
+    if (meta.testMode) return json({ error: "Power-ups are off: the host is running this quiz in Test mode." }, 403);
+    if (!LIVE_POWERS[item]) return json({ error: "That power-up can't be used here." }, 400);
+    if (p.kind !== "student") return json({ error: "Power-ups are for signed-in students." }, 403);
+    if ((pw.used || {})[item]) return json({ error: "Already used on this question." }, 409);
+    const w = await getWallet(store, p.user);
+    if (!(w.inv[item] > 0)) return json({ error: `You have no ${LIVE_POWERS[item]} left. Buy more in the shop.` }, 400);
+    w.inv[item]--; await store.setJSON("wallet/" + p.user, w);
+    pw.used = { ...(pw.used || {}), [item]: 1 };
+    const out = { ok: true, inv: w.inv };
+    if (item === "fifty") { const wrong = shuffled([0, 1, 2, 3].filter(i => i !== q.correct)).slice(0, 2); out.hide = wrong; }
+    if (item === "hint") out.hint = "Topic: " + q.topic + (q.page ? " · textbook page " + q.page : "");
+    if (item === "time" || item === "stop") { pw.ext = (pw.ext || 0) + (item === "time" ? 15000 : 30000); out.deadline = meta.deadline + pw.ext; }
+    if (item === "double") pw.x2 = true;
+    await store.setJSON(pwKey, pw);
+    return json(out);
+  }
+  return json({ error: "Not found." }, 404);
+}
+
 export async function handle(request, store) {
   STORE = store;
   const url = new URL(request.url);
@@ -1153,6 +1348,9 @@ export async function handle(request, store) {
     return loginPage(safeNext(url.searchParams.get("next")), "");
   }
   if (path === "/__logout") return redirect("/__login", { "x-aa-token": cookie("", true) });
+
+  // Live Quiz: guests may join without an account, so it checks sign-ins itself.
+  if (path.startsWith("/__live/")) return liveApi(request, store, url, path);
 
   // Everything else needs a valid sign-in to an account that still exists and is not blocked.
   const sessionId = await readSession(request);
