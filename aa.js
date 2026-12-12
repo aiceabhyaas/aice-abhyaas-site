@@ -59,6 +59,45 @@
     }).catch(function () { alert('Download failed. Please try again.'); });
   }
 
+  var avatarColors = { plum: '#70436f', blue: '#285287', teal: '#176763', orange: '#944721' };
+
+  function profileKey(account) { return 'aa.profile.' + account.id; }
+  function readProfile(account) {
+    try { return JSON.parse(localStorage.getItem(profileKey(account))) || {}; }
+    catch (e) { return {}; }
+  }
+  function loadProfileAccount() {
+    return fetch('/__api/me').then(function (r) { return r.ok ? r.json() : null; });
+  }
+  function addProfileEditor() {
+    var back = document.querySelector('a.go[href="/"]');
+    if (!back) return;
+    loadProfileAccount().then(function (account) {
+      if (!account || !back.isConnected) return;
+      var saved = readProfile(account);
+      var form = document.createElement('form');
+      form.innerHTML = '<h2>Profile appearance</h2><p class="sub">Your nickname and avatar are saved in this browser.</p>' +
+        '<label for="aaNickname">Nickname</label><input id="aaNickname" maxlength="30" autocomplete="off">' +
+        '<label for="aaAvatarColor">Avatar style</label><select id="aaAvatarColor">' +
+        '<option value="">Outline icon</option><option value="plum">Plum initials</option><option value="blue">Blue initials</option>' +
+        '<option value="teal">Teal initials</option><option value="orange">Orange initials</option></select>' +
+        '<button type="submit">Save profile</button><p role="status"></p>';
+      var nickname = form.querySelector('input'), color = form.querySelector('select');
+      var status = form.querySelector('[role="status"]');
+      nickname.placeholder = account.name;
+      nickname.value = saved.nickname || '';
+      color.value = saved.color || '';
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        try {
+          localStorage.setItem(profileKey(account), JSON.stringify({ nickname: nickname.value.trim(), color: color.value }));
+          status.textContent = 'Profile saved.';
+        } catch (e) { status.textContent = 'This browser could not save your profile.'; }
+      });
+      back.before(form);
+    }).catch(function () {});
+  }
+
   // ---- app.html: shows the pages made by the API (sign-in, account, admin, report card) ----
   function render(html, path) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -69,6 +108,7 @@
     document.body.className = doc.body.className;
     document.body.querySelectorAll('script').forEach(function (old) { var s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s); });
     var af = document.querySelector('[autofocus]'); if (af) af.focus();
+    if (path === '/__account') addProfileEditor();
     if (path) history.replaceState(null, '', BASE + 'app.html?p=' + encodeURIComponent(path) + (location.hash || ''));
     if (location.hash) { var el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); } else window.scrollTo(0, 0);
   }
@@ -133,6 +173,26 @@
         control.replaceChildren(icon, label);
       }
       renderLabel();
+      if (item[0] === 'a[href="/__account"]') {
+        control.classList.add('aaRailProfile');
+        bar.appendChild(control);
+        loadProfileAccount().then(function (account) {
+          if (!account) return;
+          var saved = readProfile(account);
+          var name = saved.nickname || account.name;
+          label.textContent = name;
+          control.setAttribute('aria-label', 'Profile for ' + name);
+          if (!Object.prototype.hasOwnProperty.call(avatarColors, saved.color)) return;
+          var avatar = document.createElement('span');
+          avatar.className = 'aaRailAvatar';
+          avatar.setAttribute('aria-hidden', 'true');
+          avatar.style.backgroundColor = avatarColors[saved.color];
+          avatar.textContent = name.trim().split(/\s+/).slice(0, 2).map(function (word) {
+            return Array.from(word)[0] || '';
+          }).join('').toUpperCase();
+          icon.replaceWith(avatar);
+        }).catch(function () {});
+      }
       if (isCoins) {
         new MutationObserver(function () {
           if (!control.contains(label)) renderLabel();
@@ -140,7 +200,7 @@
       }
     });
     var style = document.createElement('style');
-    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:var(--aa-rail-top);left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > *{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > *:hover,body.lobby #aaBar.aaRail > *:focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:calc(100% + 5px);transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > *:hover,html.light body.lobby #aaBar.aaRail > *:focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;--aa-rail-top:76px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-height:760px) and (min-width:751px){html.aaRailReady body.lobby{--aa-rail-top:64px}}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px;--aa-rail-top:62px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > *{height:36px}}";
+    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > *{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > *:hover,body.lobby #aaBar.aaRail > *:focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\n.aaRailLabel{position:absolute;top:50%;left:calc(100% + 5px);transform:translateY(-50%);padding:6px 9px;border-radius:5px;background:#320d2d;color:#fff;font:500 .83rem Rubik,system-ui,sans-serif;white-space:nowrap;visibility:hidden;pointer-events:none}\n.aaRail > :hover > .aaRailLabel,.aaRail > :focus > .aaRailLabel{visibility:visible}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > *:hover,html.light body.lobby #aaBar.aaRail > *:focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > *{height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}";
     document.head.appendChild(style);
     bar.setAttribute('role', 'navigation');
     bar.setAttribute('aria-label', 'Quiz shortcuts');
