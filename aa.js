@@ -237,26 +237,31 @@
     var root = document.getElementById('game');
     if (!root) return;
     var view = new URLSearchParams(location.search).get('view');
-    var page = Object.prototype.hasOwnProperty.call(studyPages, view) ? document.createElement('main') : null;
+    var shell = document.querySelector('[data-study-shell]');
+    var valid = Object.prototype.hasOwnProperty.call(studyPages, view);
+    if (shell && !valid) view = 'saved-questions';
+    var page = shell || (valid ? document.createElement('main') : null);
+    var content, status;
     if (page) {
-      var name = studyPages[view];
-      document.title = name + ' · AICE Abhyaas';
-      page.className = 'aaStudyPage';
-      page.innerHTML = '<article><button type="button" data-aa-back>Back</button><h1></h1><div></div></article>';
-      page.querySelector('[data-aa-back]').addEventListener('click', backToPrevious);
-      page.querySelector('h1').textContent = name;
-      root.after(page);
-      document.documentElement.classList.add('aaStudy');
-      document.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter' && document.body.classList.contains('lobby') && event.target === document.body) event.stopPropagation();
-      }, true);
-      var content = page.querySelector('article > div');
-      if (view === 'help') {
-        content.innerHTML = '<h2>Start a quiz</h2><p>Pick a subject and chapter, then choose a test. In Class Quiz, Team-wise alternates between teams and Roll No. wise gives each roll number a turn.</p><h2>Review your work</h2><p>Open My progress to see your scores, or save a question after answering it and revisit it in Saved Questions.</p>';
+      if (shell) {
+        var section = shell.querySelector('[data-study-view="' + view + '"]');
+        content = section.querySelector('[data-study-content]');
+        status = section.querySelector('[data-study-status]');
+      } else {
+        document.title = studyPages[view] + ' · AICE Abhyaas';
+        page.className = 'aaStudyPage';
+        page.innerHTML = '<article><button type="button" data-aa-back>Back</button><h1></h1><div></div></article>';
+        page.querySelector('h1').textContent = studyPages[view];
+        root.after(page);
+        document.documentElement.classList.add('aaStudy');
+        content = page.querySelector('article > div');
+        if (view === 'help') content.textContent = 'Choose a subject and chapter to start. After answering, select Save question to keep it for revision.';
       }
-      if (view === 'saved-questions') content.textContent = 'Loading your saved questions…';
+      page.querySelector('[data-aa-back]').addEventListener('click', backToPrevious);
+      if (view === 'saved-questions' && !shell) content.textContent = 'Start a quiz, answer a question, then select Save question beside the answer explanation.';
       if (view === 'daily-challenges') {
-        content.innerHTML = '<p>Daily Challenges are currently turned off.</p><p>When they are available, answer today’s questions here to earn extra points.</p>';
+        if (!shell) content.textContent = 'Daily Challenges are currently turned off.';
+        var watchAnswers;
         function moveChallenge() {
           var challenge = root.querySelector('#aaQ');
           if (!challenge) return;
@@ -265,20 +270,23 @@
           function updateCompletion() {
             completed.textContent = /All done for today/.test(challenge.textContent) ? 'You have completed the daily challenge.' : '';
           }
-          new MutationObserver(updateCompletion).observe(challenge, { childList: true });
+          if (watchAnswers) watchAnswers.disconnect();
+          watchAnswers = new MutationObserver(updateCompletion);
+          watchAnswers.observe(challenge, { childList: true, subtree: true, characterData: true });
           content.replaceChildren(completed, challenge);
           updateCompletion();
         }
-        new MutationObserver(moveChallenge).observe(root, { childList: true });
+        new MutationObserver(moveChallenge).observe(root, { childList: true, subtree: true });
         moveChallenge();
       }
+      if (view !== 'saved-questions') return;
     }
 
     loadProfileAccount().then(function (account) {
       if (!account) throw Error('Account unavailable');
       var key = 'aa.savedQuestions.' + account.id;
       if (page && view === 'saved-questions') {
-        var area = page.querySelector('article > div');
+        var area = content;
         function paintSaved() {
           var questions = readSavedQuestions(key), ids = Object.keys(questions).reverse();
           area.replaceChildren();
@@ -303,6 +311,7 @@
           });
         }
         paintSaved();
+        return;
       }
       var bankRequest;
       function offerSave() {
@@ -339,7 +348,7 @@
       new MutationObserver(offerSave).observe(root, { childList: true });
       offerSave();
     }).catch(function () {
-      if (page && view === 'saved-questions') page.querySelector('article > div').textContent = 'Could not load saved questions. Refresh to try again.';
+      if (status) status.textContent = 'Could not load your saved list. Refresh to try again.';
     });
   }
 
@@ -388,11 +397,12 @@
     }
     var more = addPanel('aaMorePanel', 'More', '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
       moreOption('#aaSuggest', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>') +
-      moreOption('#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>') +
+      (document.querySelector('[data-study-shell]') ? '' : moreOption('#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>') +
       moreOption('#themeBtn', 'Dark/Light<small data-theme-mode></small>', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>') +
-      moreOption('#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>'));
+      moreOption('#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>')));
     var themeMode = more.querySelector('[data-theme-mode]');
     function updateThemeMode() {
+      if (!themeMode) return;
       themeMode.textContent = document.documentElement.classList.contains('light') ? 'Current: Light' : 'Current: Dark';
     }
     new MutationObserver(updateThemeMode).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
@@ -418,7 +428,7 @@
       ['help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1 1c-.4.4-.5.7-.5 1.5m0 2.5h.01"/>']
     ].forEach(function (item) {
       var link = document.createElement('a');
-      link.setAttribute('href', '/?view=' + item[0]);
+      link.setAttribute('href', '/study.html?view=' + item[0]);
       link.setAttribute('aria-label', studyPages[item[0]]);
       if (new URLSearchParams(location.search).get('view') === item[0]) link.setAttribute('aria-current', 'page');
       link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + item[1] + '</svg><span class="aaRailLabel">' + studyPages[item[0]] + '</span>';
@@ -556,10 +566,11 @@
   // ---- quiz page and My progress: must be signed in ----
   if (!token()) { document.documentElement.style.visibility = 'hidden'; go('/__login?next=' + encodeURIComponent(here())); return; }
   if (MODE === 'quiz') {
-    document.documentElement.classList.add('aaWait');
+    if (!location.pathname.endsWith('/study.html')) document.documentElement.classList.add('aaWait');
     var st = document.createElement('style'); st.textContent = 'html.aaWait body{visibility:hidden}'; document.head.appendChild(st);
     var extras = fetch('/__extras').then(function (r) { if (!r.ok) throw r; return r.text(); });
     var ready = new Promise(function (res) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', res); else res(); });
+    ready.then(connectStudyPage);
     Promise.all([extras, ready]).then(function (x) {
       var box = document.createElement('div'); box.innerHTML = x[0];
       Array.prototype.slice.call(box.childNodes).forEach(function (n) {
@@ -578,8 +589,7 @@
         }
       }
       styleQuizShortcuts(document.getElementById('aaBar'));
-    }).catch(function () {}).then(function () {
-      connectStudyPage();
+    }).catch(function () {}).finally(function () {
       document.documentElement.classList.remove('aaWait');
     });
   }
