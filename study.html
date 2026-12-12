@@ -5,22 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Study · AICE Abhyaas</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<script>
+try {
+  if (localStorage.getItem('quizvolt6.v1.theme') === '"light"') document.documentElement.classList.add('light');
+} catch (error) {}
+</script>
 <style>
-:root{font:16px/1.55 system-ui,sans-serif;color:#fff;background:#30102d}
-:root.light{color:#34182f;background:#faf5f8}
-body{margin:0}
-[data-study-shell]{margin-left:var(--aa-rail-width,0px);padding:clamp(20px,5vw,52px)}
-[data-study-shell] article{max-width:720px;margin:auto}
+:root{font:16px/1.55 system-ui,sans-serif;color:#fff;background:#370b25}
+:root.light{color:#2b0b22;background:#f7eef4}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#751244 0%,#510d32 45%,#2a071c 95%) fixed}
+:root.light body{background:radial-gradient(ellipse at 45% -20%,#ffe3f1 0%,#f8edf4 50%,#f3e9f0 95%) fixed}
+[data-study-shell]{margin-left:var(--aa-rail-width,0px);padding:clamp(14px,2vw,24px) clamp(14px,2.5vw,32px)}
+[data-study-shell] article{max-width:720px;margin:0}
 [data-study-shell] h1{font-size:clamp(1.85rem,4vw,2.5rem);margin:16px 0}
 [data-study-shell] h2{font-size:1.2rem}
 [data-study-shell] :is(a,button){color:inherit}
-[data-study-shell] button[data-aa-back],[data-study-shell] button[data-remove-saved]{padding:5px 10px;border:1px solid #8889;border-radius:5px;background:transparent;cursor:pointer}
+[data-study-shell] button[data-aa-back],[data-study-shell] nav a,[data-study-shell] button[data-remove-saved]{display:inline-block;padding:5px 10px;border:1px solid #8889;border-radius:5px;background:transparent;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+[data-study-shell] nav{display:flex;gap:8px;align-items:center}
 [data-study-shell] details{padding:12px 0;border-top:1px solid #8887}
 [data-study-shell] summary{cursor:pointer}
 [data-study-shell] [role=status]:empty{display:none}
 #game > :is(.lobbyBody,#aaTop){display:none}
 </style>
-<script src="aa.js?v=study-pages" data-mode="quiz"></script>
+<script src="aa.js?v=study-layout" data-mode="quiz"></script>
 </head>
 <body class="lobby">
 <div id="game"><main class="lobbyBody" hidden></main></div>
