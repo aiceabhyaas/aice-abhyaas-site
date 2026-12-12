@@ -249,39 +249,39 @@
     var S = w.shop || {}, on = w.on || {}, groups = {}, h = '';
     Object.keys(S).forEach(function (k) { (groups[S[k].kind] = groups[S[k].kind] || []).push(k); });
     var act = onList(w);
-    h += '<div class="row spread" style="margin:8px 0"><span class="muted">' + (act.length ? '<b>On for your next test:</b> ' + act.join(' · ') : 'You earn 1 coin for every leaderboard point. Spending coins never lowers your points.') + '</span>' + (w.spunToday ? '<span class="muted">🎟️ Spun today</span>' : '<button class="primary" data-spin="1">🎟️ Free daily spin</button>') + '</div>';
+    h += '<div class="row spread" style="margin:8px 0"><span class="muted">' + (act.length ? '<b>On for your next test:</b> ' + act.join(' · ') : 'Unlock practice tools with coins earned by answering quiz questions.') + '</span>' + '</div>';
     if (w.bank && w.bank.length) h += '<p class="muted">🏦 Saved: ' + w.bank.map(function (d) { return d.amt + ' coins on ' + d.due.slice(0, 10); }).join(', ') + '</p>';
     ['q', 'use', 'auto', 'bank', 'box', 'live'].forEach(function (kind) {
       if (!groups[kind]) return;
       h += '<h3>' + KIND[kind] + '</h3><div class="shop">';
       groups[kind].forEach(function (k) { var it = S[k], own = (w.inv && w.inv[k]) || 0, isOn = k === 'streak' ? w.boostToday : !!on[k];
-        h += '<div class="item"><div><b>' + it.icon + ' ' + esc(it.name) + '</b><span class="price">🪙 ' + it.price + '</span></div><p class="muted">' + esc(it.about) + '</p>' + (kind === 'bank' || kind === 'box' ? '' : '<p>You have: <b>' + own + '</b></p>') +
-          '<button class="primary" data-buy="' + k + '"' + (w.coins < it.price ? ' disabled' : '') + '>' + (kind === 'box' ? 'Open' : kind === 'bank' ? 'Save 50' : 'Buy') + '</button>' +
+        h += '<div class="item"><div><b>' + esc(it.name) + '</b><span class="price">' + it.price + ' coins</span></div><p class="muted">' + esc(it.about) + '</p>' + (kind === 'bank' || kind === 'box' ? '' : '<p>You have: <b>' + own + '</b></p>') +
+          '<button class="primary" data-buy="' + k + '"' + (w.coins < it.price ? ' disabled' : '') + '>' + (kind === 'box' ? 'Open' : kind === 'bank' ? 'Save 50' : 'Unlock') + '</button>' +
           (kind === 'use' && own > 0 && !isOn ? ' <button class="tool" data-use="' + k + '">' + (k === 'streak' ? 'Use today' : 'Turn on') + '</button>' : '') + (kind === 'use' && isOn ? ' <b class="ok">✓ On</b>' : '') + '</div>'; });
       h += '</div>';
     });
     return h;
   }
   function renderPower() {
-    app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p class="muted">Loading…</p></div>';
+    app.innerHTML = '<h1>Practice tools</h1><div class="panel"><p class="muted">Loading…</p></div>';
     loadWallet().then(function (w) {
       if (tab !== 'power') return;
-      app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><div class="row"><span class="big" style="font-size:2rem">🪙 ' + w.coins + '</span><span class="muted">Earned ' + w.earned + ' · Spent ' + w.spent + '</span></div>' + shopHtml(w) +
-        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the ⚡ bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the shop once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
-    }).catch(function () { app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
+      app.innerHTML = '<h1>Practice tools</h1><div class="panel"><div class="row"><span class="big">' + w.coins + ' coins available</span></div>' + shopHtml(w) +
+        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the ⚡ bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the practice tools once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
+    }).catch(function () { app.innerHTML = '<h1>Practice tools</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
   }
   function openShop(isBreak) {
-    var m = $('#shop'); m.hidden = false; $('#shopBody').innerHTML = '<p class="muted">Loading…</p>'; $('#shopT').textContent = isBreak ? '⚡ Power-up break!' : '⚡ Power-up shop';
+    var m = $('#shop'); m.hidden = false; $('#shopBody').innerHTML = '<p class="muted">Loading…</p>'; $('#shopT').textContent = isBreak ? 'Practice tools break' : 'Practice tools';
     loadWallet().then(function (w) { $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); });
     clearInterval(shopTimer);
     if (isBreak) { var left = 30; $('#shopClose').textContent = 'Back to practice (' + left + ')'; shopTimer = setInterval(function () { left--; if (left <= 0) return closeShop(); $('#shopClose').textContent = 'Back to practice (' + left + ')'; }, 1000); }
     else $('#shopClose').textContent = 'Close';
   }
   function closeShop() { clearInterval(shopTimer); $('#shop').hidden = true; if (tab === 'practice' && P) renderQuiz(); }
-  function buy(item, use, spin) {
-    api(spin ? '/__api/spin' : use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
+  function changeTool(item, use) {
+    api(use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
       .then(function (r) { var w = applyW(r), S = w.shop || {};
-        toast(spin ? '🎟️ You won ' + r.text + '!' : r.got ? r.got : r.text ? r.text : use ? (S[item] ? S[item].icon + ' ' + S[item].name + ' is on!' : 'On!') : 'Bought!');
+        toast(r.got ? r.got : r.text ? r.text : use ? (S[item] ? S[item].icon + ' ' + S[item].name + ' is on!' : 'On!') : 'Tool unlocked.');
         if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
       .catch(function (e) { toast(e && e.message ? e.message : 'Could not do that.'); });
   }
@@ -367,7 +367,7 @@
   }
 
   function renderSuggest() {
-    app.innerHTML = '<h1>💡 Suggestion box</h1><p class="muted">Ideas, problems or wishes for the website? The admin reads every one.</p><div class="panel"><label for="sg" class="muted">Your suggestion</label><textarea id="sg" maxlength="600" placeholder="It would be great if…"></textarea><p id="sgm" class="note" role="status"></p><button class="primary" data-act="suggest">Send</button></div>';
+    app.innerHTML = '<h1>Suggestion</h1><p class="muted">Send feedback about AICE Abhyaas.</p><div class="panel"><label for="sg" class="muted">Your suggestion</label><textarea id="sg" maxlength="600"></textarea><p id="sgm" class="note" role="status"></p><button class="primary" data-act="suggest">Send</button></div>';
   }
 
   // ---- report a question ----
@@ -391,9 +391,8 @@
     var b = e.target.closest('button'); if (!b || b.closest('.tabs') || b.closest('#modal')) return;
     if (b.dataset.btab) { btab = b.dataset.btab; renderBoard(); return; }
     if (b.dataset.pow) { usePow(b.dataset.pow); return; }
-    if (b.dataset.buy) { buy(b.dataset.buy, false); return; }
-    if (b.dataset.use) { buy(b.dataset.use, true); return; }
-    if (b.dataset.spin) { buy('', false, true); return; }
+    if (b.dataset.buy) { changeTool(b.dataset.buy, false); return; }
+    if (b.dataset.use) { changeTool(b.dataset.use, true); return; }
     if (b.id === 'shopClose') { closeShop(); return; }
     if (b.dataset.replay) { replayRun(b.dataset.replay); return; }
     if (b.dataset.practise != null) { pre = +b.dataset.practise; pdiff = 'Mixed'; setTab('practice'); return; }
