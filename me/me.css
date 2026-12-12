@@ -1,10 +1,10 @@
 *{box-sizing:border-box}html,body{margin:0}
-:root{--bg:#320d2d;--panel:rgba(56,20,50,.9);--line:rgba(255,255,255,.14);--text:#fff;--soft:#e9cde1;--accent:#ffd25c;--accent-text:#320d2d;--good:#1fb57f;--bad:#e5485f;--warn:#f5b83d;--track:rgba(255,255,255,.12)}
+:root{--bg:#370b25;--panel:rgba(60,12,40,.82);--line:rgba(255,255,255,.14);--text:#fff;--soft:#e9cde1;--accent:#ffd25c;--accent-text:#320d2d;--good:#1fb57f;--bad:#e5485f;--warn:#f5b83d;--track:rgba(255,255,255,.12)}
 html.light{--bg:#fbf3f8;--panel:#fff;--line:#ecd3e2;--text:#2c0f27;--soft:#6d4a62;--accent:#7a1f5c;--accent-text:#fff;--track:#f1e1ea}
-body{font-family:Rubik,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background-color:var(--bg);background-image:radial-gradient(circle at 15% 0%,rgba(140,40,110,.55) 0,transparent 50%),radial-gradient(circle at 100% 100%,rgba(90,20,80,.5) 0,transparent 45%);background-attachment:fixed;min-height:100vh}
-html.light body{background-image:radial-gradient(circle at 15% 0%,#f6dcec 0,transparent 50%)}
+body{font-family:Rubik,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background-color:var(--bg);background-image:radial-gradient(ellipse at 45% -20%,#751244 0%,#510d32 45%,#2a071c 95%);background-attachment:fixed;min-height:100vh}
+html.light body{background-image:radial-gradient(ellipse at 45% -20%,#ffe3f1 0%,#f8edf4 50%,#f3e9f0 95%)}
 a{color:inherit}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;background:rgba(50,13,45,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 22px;background:rgba(55,11,37,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 html.light header{background:rgba(255,255,255,.92)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1.1rem;text-decoration:none}
 .tools{display:flex;gap:8px;align-items:center}
