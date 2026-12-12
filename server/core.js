@@ -236,7 +236,7 @@ function adminPage(adminId, users, log, results, message, isError, extras = "", 
     return `<tr><td><b>${esc(display(id))}</b>${u.role === "student" ? `<br><a class="lnk" href="/__admin/student?id=${esc(id)}" style="font-size:.82rem">Report card</a>` : ""}</td>
 <td><form method="post" action="/__admin" class="inline" id="f-${esc(id)}"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="${esc(id)}"><input name="name" value="${esc(u.name)}" aria-label="Name of ${esc(display(id))}"></form></td>
 <td><input form="f-${esc(id)}" class="pwin" name="password" value="${esc(u.password)}" aria-label="Password of ${esc(display(id))}"></td>
-<td><span class="pill p-role">${esc(u.role)}</span>${u.role === "admin" || u.role === "teacher" ? `<br><label class="hostck" title="Can host a Live Quiz"><input type="checkbox" form="f-${esc(id)}" name="host"${u.host !== false ? " checked" : ""}> 🎮 Can host</label>` : ""}</td>
+<td><span class="pill p-role">${esc(u.role)}</span>${u.role !== "class" ? `<br><label class="hostck" title="Can host a Live Quiz"><input type="checkbox" form="f-${esc(id)}" name="host"${canHost({ ...u, blocked: false }) ? " checked" : ""}> 🎮 Can host</label>` : ""}</td>
 <td>${u.blocked ? '<span class="pill p-bad">Blocked</span>' : '<span class="pill p-ok">Active</span>'}</td>
 <td class="muted">${last[id] ? esc(when(last[id])) : "never"}</td><td>${count[id] || 0}</td><td>${tests[id] || 0}</td><td>${tests[id] ? Math.round(avg[id] / tests[id]) + "%" : "–"}</td><td>${u.role === "student" ? `<b>🪙 ${coins[id] ?? 0}</b>` : "–"}</td>
 <td><button class="btn y" form="f-${esc(id)}" type="submit">Save</button>
@@ -261,6 +261,7 @@ ${message ? `<div class="${isError ? "err" : "ok"} msg" role="${isError ? "alert
 ${extras}
 
 <section class="box" id="accounts"><h2>Accounts</h2><p class="note">Change a name or password, then press Save on that row. Blocked accounts cannot sign in, and are signed out at once.</p>
+<p class="note">🎮 <b>Who can host a Live Quiz now:</b> ${ids.filter(i => canHost(users[i])).map(i => `<span class="pill p-ok">${esc(users[i].name)}</span>`).join(" ") || "nobody"}. Tick or untick <b>🎮 Can host</b> on any row (students too), then press Save on that row.</p>
 <div class="scroll"><table><thead><tr><th>User ID</th><th>Name</th><th>Password</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Sign-ins</th><th>Tests</th><th>Average</th><th>Coins</th><th></th></tr></thead><tbody>${userRows}</tbody></table></div>
 <h2 style="margin-top:22px">Add an account</h2>
 <form method="post" action="/__admin" class="row"><input type="hidden" name="action" value="add">
@@ -406,7 +407,8 @@ const SHOP = {
   double: { name: "Double points", price: 40, icon: "✖️2", about: "Your next practice test gives 2× leaderboard points." },
   freeze: { name: "Streak freeze", price: 50, icon: "🧊", about: "Saves your streak if you miss a day (used by itself, hold up to 3)." },
 };
-const canHost = a => !!a && (a.role === "admin" || a.role === "teacher") && a.host !== false;
+// Who may host a Live Quiz: Admin and teachers unless the admin unticks them; students only if the admin ticks them.
+const canHost = a => !!a && !a.blocked && ((a.role === "admin" || a.role === "teacher") ? a.host !== false : a.role === "student" ? a.host === true : false);
 const emptyWallet = () => ({ spent: 0, inv: {}, doubleNext: false, frozen: [] });
 async function getWallet(store, id) { const w = await getJSON(store, "wallet/" + id, null); return { ...emptyWallet(), ...(w || {}), inv: { ...((w && w.inv) || {}) } }; }
 function earnedOf(rows) { return pointRows(rows).reduce((n, r) => n + r.score * (r.x2 ? 2 : 1), 0); }
@@ -746,7 +748,7 @@ async function adminAction(store, users, adminId, f) {
     if (!name) return ["The name cannot be empty.", true];
     if (password.length < 4) return ["A password needs at least 4 characters.", true];
     users[id].name = name; users[id].password = password;
-    if (users[id].role === "admin" || users[id].role === "teacher") users[id].host = f.get("host") === "on";
+    if (users[id].role !== "class") users[id].host = f.get("host") === "on";
     await saveUsers(store, users); return [`Saved ${display(id)} (${name}).`, false];
   }
   if (action === "block" || action === "unblock") {
