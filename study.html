@@ -23,6 +23,9 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 [data-study-shell] :is(a,button){color:inherit}
 [data-study-shell] button[data-aa-back],[data-study-shell] nav a,[data-study-shell] button[data-remove-saved]{display:inline-block;padding:5px 10px;border:1px solid #8889;border-radius:5px;background:transparent;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
 [data-study-shell] nav{display:flex;gap:8px;align-items:center}
+[data-study-shell] button[data-aa-back]{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:6px}
+[data-study-shell] button[data-aa-back]:hover{background:#8883}
+[data-study-shell] button[data-aa-back] svg{width:21px;height:21px;pointer-events:none}
 [data-study-shell] details{padding:12px 0;border-top:1px solid #8887}
 [data-study-shell] summary{cursor:pointer}
 [data-study-shell] [role=status]:empty{display:none}
@@ -34,7 +37,10 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 <div id="game"><main class="lobbyBody" hidden></main></div>
 <main data-study-shell>
 <article>
-<nav aria-label="Page navigation"><button type="button" data-aa-back>Back</button> <a href="/">Home</a></nav>
+<nav aria-label="Page navigation">
+<button type="button" data-aa-back aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button>
+<a href="/" data-study-home>Home</a>
+</nav>
 <section data-study-view="saved-questions">
 <h1>Saved Questions</h1>
 <div data-study-content>
@@ -63,6 +69,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 (function () {
   var view = new URLSearchParams(location.search).get('view');
   var sections = document.querySelectorAll('[data-study-view]');
+  if (view === 'daily-challenges') document.querySelector('[data-study-home]').remove();
   if (view !== 'daily-challenges' && view !== 'help') view = 'saved-questions';
   sections.forEach(function (section) {
     section.hidden = section.dataset.studyView !== view;
