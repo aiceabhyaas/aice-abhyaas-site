@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Study · AICE Abhyaas</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#fff;background:#30102d}
+:root.light{color:#34182f;background:#faf5f8}
+body{margin:0}
+[data-study-shell]{margin-left:var(--aa-rail-width,0px);padding:clamp(20px,5vw,52px)}
+[data-study-shell] article{max-width:720px;margin:auto}
+[data-study-shell] h1{font-size:clamp(1.85rem,4vw,2.5rem);margin:16px 0}
+[data-study-shell] h2{font-size:1.2rem}
+[data-study-shell] :is(a,button){color:inherit}
+[data-study-shell] button[data-aa-back],[data-study-shell] button[data-remove-saved]{padding:5px 10px;border:1px solid #8889;border-radius:5px;background:transparent;cursor:pointer}
+[data-study-shell] details{padding:12px 0;border-top:1px solid #8887}
+[data-study-shell] summary{cursor:pointer}
+[data-study-shell] [role=status]:empty{display:none}
+#game > :is(.lobbyBody,#aaTop){display:none}
+</style>
+<script src="aa.js?v=study-pages" data-mode="quiz"></script>
+</head>
+<body class="lobby">
+<div id="game"><main class="lobbyBody" hidden></main></div>
+<main data-study-shell>
+<article>
+<nav aria-label="Page navigation"><button type="button" data-aa-back>Back</button> <a href="/">Home</a></nav>
+<section data-study-view="saved-questions">
+<h1>Saved Questions</h1>
+<div data-study-content>
+<p>You haven’t saved any questions yet.</p>
+<p>Start a quiz, answer a question, then select <strong>Save question</strong> beside the answer explanation. It will appear here in the same browser.</p>
+</div>
+<p data-study-status role="status"></p>
+</section>
+<section data-study-view="daily-challenges" hidden>
+<h1>Daily Challenges</h1>
+<div data-study-content>
+<p>Daily Challenges are currently turned off.</p>
+<p>When challenges are available, answer today’s questions here. You’ll see a confirmation after completing the day’s challenge.</p>
+</div>
+</section>
+<section data-study-view="help" hidden>
+<h1>Help</h1>
+<h2>Start a quiz</h2>
+<p>Pick a subject and chapter, then choose a test. In Class Quiz, Team-wise alternates between teams and Roll No. wise gives each roll number a turn.</p>
+<h2>Review your work</h2>
+<p>Open My progress to see your scores, or save a question after answering it and revisit it in Saved Questions.</p>
+</section>
+</article>
+</main>
+<script>
+(function () {
+  var view = new URLSearchParams(location.search).get('view');
+  var sections = document.querySelectorAll('[data-study-view]');
+  if (view !== 'daily-challenges' && view !== 'help') view = 'saved-questions';
+  sections.forEach(function (section) {
+    section.hidden = section.dataset.studyView !== view;
+    if (!section.hidden) document.title = section.querySelector('h1').textContent + ' · AICE Abhyaas';
+  });
+}());
+</script>
+</body>
+</html>
