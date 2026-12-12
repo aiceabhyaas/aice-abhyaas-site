@@ -31,7 +31,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 [data-study-shell] [role=status]:empty{display:none}
 #game > :is(.lobbyBody,#aaTop){display:none}
 </style>
-<script src="aa.js?v=study-layout" data-mode="quiz"></script>
+<script src="aa.js?v=back-arrow" data-mode="quiz"></script>
 </head>
 <body class="lobby">
 <div id="game"><main class="lobbyBody" hidden></main></div>
@@ -39,7 +39,6 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 <article>
 <nav aria-label="Page navigation">
 <button type="button" data-aa-back aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg></button>
-<a href="/" data-study-home>Home</a>
 </nav>
 <section data-study-view="saved-questions">
 <h1>Saved Questions</h1>
@@ -69,7 +68,6 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 (function () {
   var view = new URLSearchParams(location.search).get('view');
   var sections = document.querySelectorAll('[data-study-view]');
-  if (view === 'daily-challenges') document.querySelector('[data-study-home]').remove();
   if (view !== 'daily-challenges' && view !== 'help') view = 'saved-questions';
   sections.forEach(function (section) {
     section.hidden = section.dataset.studyView !== view;
