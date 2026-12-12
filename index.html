@@ -729,6 +729,7 @@ function stopClock(){
 }
 function startClock(){
  if(view!=='play'||overlay||!current||!current.timerSeconds||current.feedback||timerDeadline)return;
+ if(current.frozenAt===current.answers.length){var fl=document.getElementById('questionClock');if(fl){fl.textContent='⏸ Time stopped';fl.className='questionClock';}return;}
  if(typeof current.remainingMs!=='number')current.remainingMs=current.timerSeconds*1000;
  timerDeadline=Date.now()+current.remainingMs;
  function tick(){
@@ -873,8 +874,8 @@ function play(){
  if(q[4])html+='<button class="diagram" data-do="enlarge" aria-label="Enlarge question diagram">'+diagram(q[4])+'<span>'+ic('search',20)+'</span></button>';
  html+='<h1 class="'+(q[1].length>93?'longQ':'')+'">'+esc(q[1])+'</h1></div><div class="answers" role="group" aria-label="Answer options">';
  for(var k=0;k<4;k++){
-  var opt=o[k],text=q[2][opt],state=feedback?(opt===0?' right':choice===opt?' wrong':' dim'):'';
-  html+='<button type="button" class="answer a'+k+state+(text.length>21?' longer':'')+(text.length>40?' longest':'')+'" data-do="answer" data-i="'+k+'" '+(feedback?'disabled':'')+'><span class="letter">'+abc[k]+'</span><span class="answerText">'+esc(text)+'</span>';
+  var opt=o[k],text=q[2][opt],banned=!feedback&&g.retryBan&&g.retryBan[i]===opt,state=feedback?(opt===0?' right':choice===opt?' wrong':' dim'):banned?' dim':'';
+  html+='<button type="button" class="answer a'+k+state+(text.length>21?' longer':'')+(text.length>40?' longest':'')+'" data-do="answer" data-i="'+k+'" '+(feedback||banned?'disabled':'')+'><span class="letter">'+abc[k]+'</span><span class="answerText">'+esc(text)+'</span>';
   if(feedback&&(opt===0||choice===opt))html+='<span class="verdict">'+ic(opt===0?'check':'close',24)+'</span>';
   html+='</button>';
  }
@@ -896,11 +897,22 @@ function play(){
  window.scrollTo(0,0);
  startClock();
 }
+// Power-up hooks for the class website (Stop time, Extra time, Second chance). Nothing calls them inside the quiz itself.
+window.QuizVoltPower={
+ info:function(){if(view!=='play'||!current)return null;var i=current.answers.length-(current.feedback?1:0);return {id:current.id,mode:current.mode,ch:current.ch,n:current.n,t:current.t,i:i,total:current.total,feedback:!!current.feedback,timer:current.timerSeconds||0,stopped:current.frozenAt===current.answers.length,last:current.feedback?current.answers[current.answers.length-1]:null,overlay:!!overlay};},
+ stopTime:function(){if(view!=='play'||!current||current.feedback||!current.timerSeconds)return false;stopClock();current.frozenAt=current.answers.length;storeRun(current);var l=document.getElementById('questionClock');if(l){l.textContent='⏸ Time stopped';l.className='questionClock';}return true;},
+ addTime:function(sec){if(view!=='play'||!current||current.feedback||!current.timerSeconds||current.frozenAt===current.answers.length)return false;if(timerDeadline)timerDeadline+=sec*1000;else current.remainingMs=(typeof current.remainingMs==='number'?current.remainingMs:current.timerSeconds*1000)+sec*1000;return true;},
+ pause:function(){if(view==='play'&&current&&!current.feedback)stopClock();},
+ resume:function(){if(view==='play'&&current&&!current.feedback)startClock();},
+ retry:function(){if(view!=='play'||!current||!current.feedback||current.answers.length>=current.total)return false;var v=current.answers[current.answers.length-1];if(!(v>=1&&v<=3))return false;current.answers.pop();current.feedback=false;current.retryBan=current.retryBan||{};current.retryBan[current.answers.length]=v;current.remainingMs=Math.max(current.remainingMs||0,10000);storeRun(current);play();return true;}
+};
 function pick(k){
  if(view!=='play'||overlay||!current||current.feedback)return;
  if(timerDeadline&&Date.now()>=timerDeadline)k=5;
  stopClock();
- var g=current,v=k>=4?k:options(g,sel)[k];g.answers.push(v);g.feedback=true;
+ var g=current,v=k>=4?k:options(g,sel)[k];
+ if(k<4&&g.retryBan&&g.retryBan[sel]===v){startClock();return;}
+ g.answers.push(v);g.feedback=true;
  if(g.answers.length===g.total){g.status='complete';g.end=Date.now();}
  storeRun(g);if(k<4)tone(v===0);play();
 }

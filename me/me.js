@@ -9,7 +9,7 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
-  function api(u, opt) { return fetch(u, Object.assign({ credentials: 'same-origin' }, opt || {})).then(function (r) { if (r.status === 401) { AA.go('/__login?next=/me/'); throw 0; } if (!r.ok) throw 0; return r.json(); }); }
+  function api(u, opt) { return fetch(u, Object.assign({ credentials: 'same-origin' }, opt || {})).then(function (r) { if (r.status === 401) { AA.go('/__login?next=/me/'); throw 0; } if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || ''); }); return r.json(); }); }
   function color(p) { return p >= 75 ? '#1fb57f' : p >= 50 ? '#f5b83d' : '#e5485f'; }
   function when(t) { try { return new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return t; } }
 
@@ -69,6 +69,7 @@
     if (tab === 'board') return renderBoard();
     if (tab === 'suggest') return renderSuggest();
     if (tab === 'class') return renderClass();
+    if (tab === 'power') return renderPower();
   }
 
   function renderProgress() {
@@ -172,13 +173,13 @@
     var q = z.qs[z.i], row = q.row, answered = z.picked != null, label = z.info.label || z.info.chapter;
     var h = '<div class="panel"><div class="meta"><span>' + esc(label) + (z.info.difficulty && z.info.difficulty !== 'Mistakes' && z.info.difficulty !== 'Replay' ? ' · ' + esc(z.info.difficulty) : '') + '</span><span>Question ' + (z.i + 1) + ' of ' + z.qs.length + ' · Score ' + z.score + '</span></div><div class="bar"><i style="width:' + Math.round(z.i / z.qs.length * 100) + '%"></i></div>';
     h += '<p class="q">' + esc(row[1]) + '</p><div class="opts">';
-    q.order.forEach(function (oi, k) { var cls = ''; if (answered) { if (oi === 0) cls = ' right'; else if (k === z.picked) cls = ' wrong'; } h += '<button class="opt' + cls + '" data-pick="' + k + '"' + (answered ? ' disabled' : '') + '><b>' + 'ABCD'.charAt(k) + '</b>' + esc(row[2][oi]) + '</button>'; });
-    h += '</div>';
+    q.order.forEach(function (oi, k) { var cls = '', off = answered || (q.gone && q.gone[k]) || q.ban === k; if (answered) { if (oi === 0) cls = ' right'; else if (k === z.picked) cls = ' wrong'; } else if (q.gone && q.gone[k]) cls = ' gone'; else if (q.ban === k) cls = ' wrong'; h += '<button class="opt' + cls + '" data-pick="' + k + '"' + (off ? ' disabled' : '') + '><b>' + 'ABCD'.charAt(k) + '</b>' + esc(row[2][oi]) + '</button>'; });
+    h += '</div>' + powBar(z, q, answered);
     if (answered) { var ok = q.order[z.picked] === 0; h += '<div class="why"><strong style="color:var(--' + (ok ? 'good' : 'bad') + ')">' + (ok ? 'Correct! +1' : 'Not quite') + '</strong><br>' + esc(row[3] || '') + '</div>'; }
     h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">⚠️ Report</button></span>' + (answered ? '<button class="primary" data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
     app.innerHTML = h;
   }
-  function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); }
+  function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; if ((q.gone && q.gone[k]) || q.ban === k) return; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); }
   function finish() {
     var z = P, n = z.answers.filter(function (a) { return a != null; }).length;
     z.qs = z.qs.slice(0, n); z.i = n;
@@ -197,6 +198,63 @@
     app.innerHTML = h;
   }
 
+  // ---- coins and power-ups ----
+  var WAL = null, shopTimer = 0;
+  var POWS = { fifty: ['✂️', '50:50'], hint: ['💡', 'Hint'], retry: ['🔁', 'Second chance'] };
+  function paintCoins() { var c = $('#coins'); if (c && HOME) c.textContent = '🪙 ' + (HOME.coins || 0) + (HOME.doubleNext ? ' · ✖️2 on' : ''); }
+  function loadWallet() { return api('/__api/wallet').then(function (w) { WAL = w; if (HOME) { HOME.coins = w.coins; HOME.inv = w.inv; HOME.doubleNext = w.doubleNext; paintCoins(); } return w; }); }
+  function powBar(z, q, answered) {
+    if (!HOME || HOME.role !== 'student') return '';
+    var inv = HOME.inv || {}, last = z.i + 1 >= z.qs.length, wrongNow = answered && q.order[z.picked] !== 0, h = '';
+    q.used = q.used || {};
+    ['fifty', 'hint', 'retry'].forEach(function (it) {
+      if (it === 'retry' ? !(wrongNow && !last) : answered) return;
+      var n = inv[it] || 0;
+      h += '<button class="tool" data-pow="' + it + '"' + (n <= 0 || q.used[it] ? ' disabled' : '') + '>' + POWS[it][0] + ' ' + POWS[it][1] + ' <b>' + n + '</b></button>';
+    });
+    if (!h) return '';
+    return '<div class="powbar"><span class="muted">⚡ Power-ups</span>' + h + '</div>' + (q.hint ? '<div class="why">' + q.hint + '</div>' : '');
+  }
+  function usePow(it) {
+    var z = P; if (!z) return; var q = z.qs[z.i]; q.used = q.used || {}; if (q.used[it]) return; q.used[it] = 1;
+    api('/__api/power', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: it }) }).then(function (r) {
+      HOME.inv = r.inv;
+      if (it === 'fifty') { var wrong = []; q.order.forEach(function (oi, k) { if (oi !== 0) wrong.push(k); }); q.gone = {}; shuffle(wrong).slice(0, 2).forEach(function (k) { q.gone[k] = 1; }); }
+      if (it === 'hint') { var ch = BANK.chapters[q.c]; q.hint = '💡 Topic: <b>' + esc(q.row[5] || ch.title) + '</b> · ' + esc(BANK.subjects[ch.subject]) + (q.row[0] ? ' textbook page ' + esc(q.row[0]) : ''); }
+      if (it === 'retry') { q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; }
+      if (P === z) renderQuiz();
+    }).catch(function (e) { q.used[it] = 0; toast(e && e.message ? e.message : 'Could not use it.'); });
+  }
+  function shopHtml(w) {
+    var S = w.shop || {}, h = '';
+    Object.keys(S).forEach(function (k) { var it = S[k], own = (w.inv && w.inv[k]) || 0;
+      h += '<div class="item"><div><b>' + it.icon + ' ' + esc(it.name) + '</b><span class="price">🪙 ' + it.price + '</span></div><p class="muted">' + esc(it.about) + '</p><p>You have: <b>' + own + '</b></p><button class="primary" data-buy="' + k + '"' + (w.coins < it.price ? ' disabled' : '') + '>Buy</button>' + (k === 'double' && own > 0 && !w.doubleNext ? ' <button class="tool" data-use="double">Turn on for next test</button>' : '') + '</div>'; });
+    return '<p class="muted">' + (w.doubleNext ? '✖️2 <b>Double points is ON</b> for your next practice test. ' : '') + 'You earn 1 coin for every leaderboard point. Spending coins never lowers your points.</p><div class="shop">' + h + '</div>';
+  }
+  function renderPower() {
+    app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p class="muted">Loading…</p></div>';
+    loadWallet().then(function (w) {
+      if (tab !== 'power') return;
+      app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><div class="row"><span class="big" style="font-size:2rem">🪙 ' + w.coins + '</span><span class="muted">Earned ' + w.earned + ' · Spent ' + w.spent + '</span></div>' + shopHtml(w) +
+        '<h2>How to use them</h2><ul class="muted"><li><b>50:50, Hint, Stop time, +15 s and Second chance</b>: tap them in the ⚡ bar under a question, in the AICE quiz (Practice mode) and on the practice page here.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the shop once.</li><li><b>Streak freeze</b> works by itself if you miss a day.</li><li>In a Live Quiz they work too, unless the host turns on <b>Test mode</b>.</li></ul></div>';
+    }).catch(function () { app.innerHTML = '<h1>⚡ Power-ups</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
+  }
+  function openShop(isBreak) {
+    var m = $('#shop'); m.hidden = false; $('#shopBody').innerHTML = '<p class="muted">Loading…</p>'; $('#shopT').textContent = isBreak ? '⚡ Power-up break!' : '⚡ Power-up shop';
+    loadWallet().then(function (w) { $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); });
+    clearInterval(shopTimer);
+    if (isBreak) { var left = 30; $('#shopClose').textContent = 'Back to practice (' + left + ')'; shopTimer = setInterval(function () { left--; if (left <= 0) return closeShop(); $('#shopClose').textContent = 'Back to practice (' + left + ')'; }, 1000); }
+    else $('#shopClose').textContent = 'Close';
+  }
+  function closeShop() { clearInterval(shopTimer); $('#shop').hidden = true; if (tab === 'practice' && P) renderQuiz(); }
+  function buy(item, use) {
+    api(use ? '/__api/power' : '/__api/shop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: item }) })
+      .then(function () { return loadWallet(); })
+      .then(function (w) { toast(use ? '✖️2 Double points is on for your next practice test!' : 'Bought!'); if (!$('#shop').hidden) $('#shopBody').innerHTML = '<p><b>🪙 ' + w.coins + '</b> coins</p>' + shopHtml(w); if (tab === 'power') renderPower(); })
+      .catch(function (e) { toast(e && e.message ? e.message : 'Could not buy it.'); });
+  }
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 3200); }
+
   function renderBadges() {
     if (!S) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
     var got = S.badges.filter(function (b) { return b.got; }).length;
@@ -212,15 +270,15 @@
       api('/__api/leaderboard').then(function (d) { BOARD = d; if (tab === 'board') renderBoard(); }).catch(function () { app.innerHTML = '<h1>🏆 Class leaderboard</h1><div class="panel"><p>Could not load the leaderboard.</p></div>'; });
       return;
     }
-    var d = BOARD, h = '<h1>🏆 Class leaderboard</h1><p class="muted">+1 point for every correct answer in practice: the AICE quiz in Practice mode and this practice page. No minus marks. Doing the same test again on the same day does not add points.</p>';
+    var d = BOARD, h = '<h1>🏆 Class leaderboard</h1><p class="muted">+1 point (and 1 🪙 coin) for every correct answer in practice: the AICE quiz in Practice mode and this practice page. No minus marks. Doing the same test again on the same day does not add points.</p>';
     if (!d.enabled && !d.week) { app.innerHTML = h + '<div class="panel"><p>The leaderboard is turned off.</p></div>'; return; }
     var B = btab === 'all' ? d.all : d.week;
     h += '<div class="seg" style="max-width:320px;margin:0 0 14px"><button type="button" data-btab="week" class="' + (btab === 'week' ? 'on' : '') + '">This week</button><button type="button" data-btab="all" class="' + (btab === 'all' ? 'on' : '') + '">All time</button></div>';
     h += '<div class="panel">' + (d.enabled ? '' : '<p class="note">Only you (admin) can see this; it is off for students.</p>');
     if (d.star && btab === 'week') h += '<p>⭐ Star of last week: <b>' + d.star.names.map(esc).join(' & ') + '</b> (' + d.star.points + ' points)</p>';
     if (d.improved && btab === 'week') h += '<p>📈 Most improved this week: <b>' + esc(d.improved.name) + '</b> (+' + d.improved.up + ' points on last week)</p>';
-    if (B.me) h += B.me.rank ? '<p>You are <b>' + (MEDAL[B.me.rank - 1] || '#' + B.me.rank) + '</b> of ' + B.players + ' with <b>' + B.me.points + ' points</b>.</p>' : '<p>You have 0 points' + (btab === 'week' ? ' this week' : '') + '. Practise to get on the board!</p>';
-    h += B.top.length ? '<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>Tests</th></tr></thead><tbody>' + B.top.map(function (p) { return '<tr' + (p.me ? ' class="mine"' : '') + '><td>' + (MEDAL[p.rank - 1] || p.rank) + '</td><td>' + esc(p.name) + '</td><td><b>' + p.points + '</b></td><td>' + p.tests + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No points yet' + (btab === 'week' ? ' this week' : '') + '.</p>';
+    if (B.me) h += B.me.rank ? '<p>You are <b>' + (MEDAL[B.me.rank - 1] || '#' + B.me.rank) + '</b> of ' + B.players + ' with <b>' + B.me.points + ' points</b>' + (B.me.coins != null ? ' and <b>🪙 ' + B.me.coins + ' coins</b>' : '') + '.</p>' : '<p>You have 0 points' + (btab === 'week' ? ' this week' : '') + '. Practise to get on the board!</p>';
+    h += B.top.length ? '<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>🪙 Coins</th><th>Tests</th></tr></thead><tbody>' + B.top.map(function (p) { return '<tr' + (p.me ? ' class="mine"' : '') + '><td>' + (MEDAL[p.rank - 1] || p.rank) + '</td><td>' + esc(p.name) + '</td><td><b>' + p.points + '</b></td><td>' + (p.coins != null ? p.coins : '–') + '</td><td>' + p.tests + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">No points yet' + (btab === 'week' ? ' this week' : '') + '.</p>';
     app.innerHTML = h + '</div>';
   }
 
@@ -300,6 +358,10 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.closest('.tabs') || b.closest('#modal')) return;
     if (b.dataset.btab) { btab = b.dataset.btab; renderBoard(); return; }
+    if (b.dataset.pow) { usePow(b.dataset.pow); return; }
+    if (b.dataset.buy) { buy(b.dataset.buy, false); return; }
+    if (b.dataset.use) { buy(b.dataset.use, true); return; }
+    if (b.id === 'shopClose') { closeShop(); return; }
     if (b.dataset.replay) { replayRun(b.dataset.replay); return; }
     if (b.dataset.practise != null) { pre = +b.dataset.practise; pdiff = 'Mixed'; setTab('practice'); return; }
     if (b.dataset.mistakes != null) { startMistakes(b.dataset.mistakes); return; }
@@ -307,7 +369,7 @@
     if (b.dataset.start) { startChapter(); return; }
     if (b.dataset.pick != null) { pick(+b.dataset.pick); return; }
     var a = b.dataset.act;
-    if (a === 'next') { P.i++; P.picked = null; if (P.i >= P.qs.length) finish(); else renderQuiz(); }
+    if (a === 'next') { P.i++; P.picked = null; if (P.i >= P.qs.length) finish(); else { renderQuiz(); if (HOME && HOME.role === 'student' && !P.breakDone && P.qs.length >= 6 && P.i === Math.floor(P.qs.length / 2)) { P.breakDone = true; openShop(true); } } }
     else if (a === 'end') { if (confirm('End this practice now? Answered questions will be saved.')) finish(); }
     else if (a === 'report') openReport();
     else if (a === 'print') window.print();
@@ -338,7 +400,7 @@
   function refresh() {
     return Promise.all([api('/__api/summary').then(function (s) { S = s; }), api('/__api/mistakes').then(function (m) { MIS = m; })]).then(function () { if (!P) render(); }).catch(function () {});
   }
-  api('/__api/home').then(function (h) { HOME = h; $('#who').textContent = '👤 ' + h.name; if (h.leaderboard || h.role === 'admin') $('#boardTab').hidden = false; if (h.role === 'class' || h.role === 'admin') $('#classTab').hidden = false; }).catch(function () {});
+  api('/__api/home').then(function (h) { HOME = h; $('#who').textContent = '👤 ' + h.name; if (h.leaderboard || h.role === 'admin') $('#boardTab').hidden = false; if (h.role === 'class' || h.role === 'admin' || h.role === 'teacher') $('#classTab').hidden = false; if (h.role === 'student') { $('#powerTab').hidden = false; $('#coins').hidden = false; paintCoins(); } }).catch(function () {});
   var replay = null;
   try { if (/[?&]replay=1/.test(location.search)) { replay = JSON.parse(localStorage.getItem('aa.replay') || 'null'); localStorage.removeItem('aa.replay'); } } catch (e) {}
   fetch('/bank.json', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (b) {
@@ -349,5 +411,6 @@
   refresh();
   var start = (location.hash || '#progress').slice(1);
   if (start === 'class') document.getElementById('classTab').hidden = false;
-  setTab(['progress', 'mistakes', 'practice', 'badges', 'board', 'suggest', 'class'].indexOf(start) >= 0 ? start : 'progress');
+  if (start === 'power') document.getElementById('powerTab').hidden = false;
+  setTab(['progress', 'mistakes', 'practice', 'badges', 'board', 'suggest', 'class', 'power'].indexOf(start) >= 0 ? start : 'progress');
 })();

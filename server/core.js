@@ -85,10 +85,6 @@ async function loadUsers(store) {
   try {
     const saved = await store.get("users", { type: "json" });
     if (saved && typeof saved === "object" && Object.keys(saved).length) {
-      const gone = Object.keys(saved).filter(k => saved[k] && saved[k].role === "teacher");
-      let changed = gone.length > 0;
-      gone.forEach(k => delete saved[k]);
-      if (changed) await store.setJSON("users", saved);
       return saved;
     }
     return defaultUsers();
@@ -214,14 +210,14 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;
 th{color:#ffe198;font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;background:#3a1434}
 td input,td select{padding:7px 9px;font-size:.9rem;border-radius:8px;min-width:120px}td input[name=name]{min-width:190px}td input.pwin{min-width:150px;font-family:ui-monospace,Menlo,monospace}
 .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.78rem;font-weight:700}
-.p-ok{background:#1f6b4f;color:#c9f7e1}.p-bad{background:#7b2335;color:#ffd0d7}.p-role{background:#5a2a6a;color:#f1d7ff}.p-warn{background:#7a5a12;color:#ffe9b0}
+.p-ok{background:#1f6b4f;color:#c9f7e1}.p-bad{background:#7b2335;color:#ffd0d7}.hostck{display:inline-flex;gap:4px;align-items:center;font-size:.78rem;margin-top:4px;white-space:nowrap}.hostck input{width:auto}.p-role{background:#5a2a6a;color:#f1d7ff}.p-warn{background:#7a5a12;color:#ffe9b0}
 .btn{font:inherit;font-size:.85rem;font-weight:600;padding:7px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
 .btn:hover{background:rgba(255,255,255,.16)}.btn.y{background:#ffd25c;color:#320d2d;border-color:#ffd25c}.btn.r{border-color:#ff9aac;color:#ffc3ce}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row label{margin:0 0 4px}.row>div{flex:1;min-width:160px}
 .msg{margin-bottom:16px}.inline{display:inline}.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.filters select{width:auto;min-width:180px;padding:8px 10px;font-size:.9rem}
 .muted{color:#cfaec6}.tall{max-height:520px;overflow:auto}`;
 function pct(r) { return r.total ? Math.round((r.score / r.total) * 100) : 0; }
-function adminPage(adminId, users, log, results, message, isError, extras = "") {
+function adminPage(adminId, users, log, results, message, isError, extras = "", coins = {}) {
   const ids = Object.keys(users).sort((a, b) => {
     const ra = users[a].role, rb = users[b].role, order = { admin: 0, class: 1, teacher: 1, student: 2 };
     if (ra !== rb) return order[ra] - order[rb];
@@ -240,12 +236,12 @@ function adminPage(adminId, users, log, results, message, isError, extras = "") 
     return `<tr><td><b>${esc(display(id))}</b>${u.role === "student" ? `<br><a class="lnk" href="/__admin/student?id=${esc(id)}" style="font-size:.82rem">Report card</a>` : ""}</td>
 <td><form method="post" action="/__admin" class="inline" id="f-${esc(id)}"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="${esc(id)}"><input name="name" value="${esc(u.name)}" aria-label="Name of ${esc(display(id))}"></form></td>
 <td><input form="f-${esc(id)}" class="pwin" name="password" value="${esc(u.password)}" aria-label="Password of ${esc(display(id))}"></td>
-<td><span class="pill p-role">${esc(u.role)}</span></td>
+<td><span class="pill p-role">${esc(u.role)}</span>${u.role === "admin" || u.role === "teacher" ? `<br><label class="hostck" title="Can host a Live Quiz"><input type="checkbox" form="f-${esc(id)}" name="host"${u.host !== false ? " checked" : ""}> 🎮 Can host</label>` : ""}</td>
 <td>${u.blocked ? '<span class="pill p-bad">Blocked</span>' : '<span class="pill p-ok">Active</span>'}</td>
-<td class="muted">${last[id] ? esc(when(last[id])) : "never"}</td><td>${count[id] || 0}</td><td>${tests[id] || 0}</td><td>${tests[id] ? Math.round(avg[id] / tests[id]) + "%" : "–"}</td>
+<td class="muted">${last[id] ? esc(when(last[id])) : "never"}</td><td>${count[id] || 0}</td><td>${tests[id] || 0}</td><td>${tests[id] ? Math.round(avg[id] / tests[id]) + "%" : "–"}</td><td>${u.role === "student" ? `<b>🪙 ${coins[id] ?? 0}</b>` : "–"}</td>
 <td><button class="btn y" form="f-${esc(id)}" type="submit">Save</button>
 ${self ? "" : `<form method="post" action="/__admin" class="inline"><input type="hidden" name="action" value="${u.blocked ? "unblock" : "block"}"><input type="hidden" name="id" value="${esc(id)}"><button class="btn" type="submit">${u.blocked ? "Unblock" : "Block"}</button></form>`}
-${u.role === "student" ? `<form method="post" action="/__admin" class="inline" onsubmit="return confirm('Delete ${esc(display(id))} (${esc(u.name)}) and all their scores?')"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${esc(id)}"><button class="btn r" type="submit">Delete</button></form>` : ""}</td></tr>`;
+${u.role === "student" || u.role === "teacher" ? `<form method="post" action="/__admin" class="inline" onsubmit="return confirm('Delete ${esc(display(id))} (${esc(u.name)}) and all their scores?')"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="${esc(id)}"><button class="btn r" type="submit">Delete</button></form>` : ""}</td></tr>`;
   }).join("");
 
   const logRows = log.slice(0, MAX_LOG_SHOWN).map(e => `<tr><td class="muted">${esc(when(e.time))}</td><td><b>${esc(display(e.id))}</b></td><td>${esc(users[e.id]?.name || "")}</td>
@@ -265,12 +261,13 @@ ${message ? `<div class="${isError ? "err" : "ok"} msg" role="${isError ? "alert
 ${extras}
 
 <section class="box" id="accounts"><h2>Accounts</h2><p class="note">Change a name or password, then press Save on that row. Blocked accounts cannot sign in, and are signed out at once.</p>
-<div class="scroll"><table><thead><tr><th>User ID</th><th>Name</th><th>Password</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Sign-ins</th><th>Tests</th><th>Average</th><th></th></tr></thead><tbody>${userRows}</tbody></table></div>
-<h2 style="margin-top:22px">Add a student</h2>
+<div class="scroll"><table><thead><tr><th>User ID</th><th>Name</th><th>Password</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Sign-ins</th><th>Tests</th><th>Average</th><th>Coins</th><th></th></tr></thead><tbody>${userRows}</tbody></table></div>
+<h2 style="margin-top:22px">Add an account</h2>
 <form method="post" action="/__admin" class="row"><input type="hidden" name="action" value="add">
 <div><label for="nid">User ID</label><input id="nid" name="id" placeholder="Roll25" required></div>
 <div><label for="nname">Name</label><input id="nname" name="name" placeholder="Full name" required></div>
 <div><label for="npw">Password</label><input id="npw" name="password" placeholder="Roll25" required></div>
+<div style="max-width:170px"><label for="nrole">Role</label><select id="nrole" name="role"><option value="student">Student</option><option value="teacher">Teacher (can host Live Quiz)</option></select></div>
 <div style="flex:0"><button class="btn y" type="submit" style="padding:12px 18px">Add</button></div></form></section>
 
 <section class="box" id="signins"><h2>Sign-ins</h2><p class="note">The latest ${MAX_LOG_SHOWN} sign-in attempts, newest first (India time).</p>
@@ -306,7 +303,7 @@ async function getJSON(store, key, fallback) {
 }
 const clip = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-function summarize(rowsIn) {
+function summarize(rowsIn, frozen = []) {
   const everything = rowsIn.filter(r => r && r.total);
   const tests = everything.filter(r => r.source !== "QOTD").sort((a, b) => (a.time < b.time ? -1 : 1));
   const answered = tests.reduce((s, r) => s + (r.answered ?? r.total), 0);
@@ -329,7 +326,7 @@ function summarize(rowsIn) {
   const chList = Object.values(chapters).map(c => ({ subject: c.subject, chapter: c.chapter, ch: c.ch, tests: c.tests, best: c.best, latest: c.latest, avg: Math.round(c.sum / c.tests) }))
     .sort((a, b) => a.avg - b.avg);
   const weak = chList.filter(c => c.tests >= 2 && c.avg < 80).slice(0, 3);
-  const days = [...new Set(everything.map(r => dayKey(r.time)))].sort();
+  const days = [...new Set(everything.map(r => dayKey(r.time)).concat(frozen || []))].sort();
   let run = 0, bestRun = 0, prev = null;
   for (const d of days) { run = prev && Date.parse(d) - Date.parse(prev) === 86400e3 ? run + 1 : 1; bestRun = Math.max(bestRun, run); prev = d; }
   const streak = prev === dayKey(Date.now()) || prev === dayKey(Date.now() - 86400e3) ? run : 0;
@@ -398,6 +395,53 @@ async function applyAnswers(store, id, qa) {
   }));
 }
 
+// ---------- coins and power-ups ----------
+// Every leaderboard point also gives one coin. Coins are spent in the power-up shop; spending never lowers points.
+const SHOP = {
+  fifty:  { name: "50:50", price: 15, icon: "✂️", about: "Removes two wrong options from one question." },
+  hint:   { name: "Hint", price: 10, icon: "💡", about: "Shows the topic and textbook page of one question." },
+  stop:   { name: "Stop time", price: 20, icon: "⏸️", about: "Stops the timer for one question." },
+  time:   { name: "Extra time", price: 10, icon: "⏱️", about: "Adds 15 seconds to one question." },
+  retry:  { name: "Second chance", price: 25, icon: "🔁", about: "After a wrong answer, try that question again." },
+  double: { name: "Double points", price: 40, icon: "✖️2", about: "Your next practice test gives 2× leaderboard points." },
+  freeze: { name: "Streak freeze", price: 50, icon: "🧊", about: "Saves your streak if you miss a day (used by itself, hold up to 3)." },
+};
+const canHost = a => !!a && (a.role === "admin" || a.role === "teacher") && a.host !== false;
+const emptyWallet = () => ({ spent: 0, inv: {}, doubleNext: false, frozen: [] });
+async function getWallet(store, id) { const w = await getJSON(store, "wallet/" + id, null); return { ...emptyWallet(), ...(w || {}), inv: { ...((w && w.inv) || {}) } }; }
+function earnedOf(rows) { return pointRows(rows).reduce((n, r) => n + r.score * (r.x2 ? 2 : 1), 0); }
+async function coinsOf(store, id) {
+  const [rows, w] = await Promise.all([getJSON(store, "results/" + id, []), getWallet(store, id)]);
+  const earned = earnedOf(rows.map(r => ({ ...r, user: id })));
+  return { earned, spent: w.spent, coins: Math.max(0, earned - w.spent), wallet: w, rows };
+}
+async function coinsMap(store, ids) {
+  const out = {};
+  const [res, wal] = await Promise.all([store.getMany ? store.getMany(ids.map(i => "results/" + i)) : null, store.getMany ? store.getMany(ids.map(i => "wallet/" + i)) : null]);
+  for (const id of ids) {
+    let rows = [], w = emptyWallet();
+    try { rows = res ? JSON.parse(res["results/" + id] || "[]") : await getJSON(store, "results/" + id, []); } catch (e) {}
+    try { w = { ...w, ...(wal ? JSON.parse(wal["wallet/" + id] || "null") || {} : await getJSON(store, "wallet/" + id, {})) }; } catch (e) {}
+    out[id] = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - (w.spent || 0));
+  }
+  return out;
+}
+// Streak freeze: if a student missed day(s) and holds freezes, use them to fill the gap (at most 3 days).
+function useFreezes(rows, w) {
+  const inv = w.inv || {};
+  if (!(inv.freeze > 0)) return false;
+  const days = new Set(rows.filter(r => r && r.total).map(r => dayKey(r.time)).concat(w.frozen || []));
+  if (!days.size) return false;
+  const today = dayKey(Date.now()), yest = dayKey(Date.now() - 86400e3);
+  if (days.has(today) || days.has(yest)) return false;
+  const last = [...days].sort().pop();
+  const gap = [];
+  for (let t = Date.parse(last + "T00:00:00Z") + 86400e3; dayKey(t - IST) < today; t += 86400e3) gap.push(new Date(t).toISOString().slice(0, 10));
+  if (!gap.length || gap.length > 3 || gap.length > inv.freeze) return false;
+  inv.freeze -= gap.length; w.frozen = (w.frozen || []).concat(gap).slice(-60); w.inv = inv;
+  return gap.length;
+}
+
 // Points leaderboard: +1 for every correct answer in practice (AICE quiz in Practice mode, the My progress
 // practice page and the question of the day). Nothing is taken away. Only students are ranked (not 6S or Admin).
 // To stop point farming, only the first finish of the same test on the same day counts.
@@ -422,7 +466,7 @@ function rankBoard(per, users, me) {
   const mine = ranked.find(p => p.id === me);
   return {
     players: ranked.length,
-    top: ranked.slice(0, 10).map(p => ({ rank: p.rank, name: p.name, points: p.points, tests: p.tests, me: p.id === me })),
+    top: ranked.slice(0, 10).map(p => ({ id: p.id, rank: p.rank, name: p.name, points: p.points, tests: p.tests, me: p.id === me })),
     me: users[me]?.role === "student" ? { rank: mine ? mine.rank : null, points: mine ? mine.points : 0, tests: mine ? mine.tests : 0 } : null,
   };
 }
@@ -431,7 +475,7 @@ async function leaderboard(store, users, me) {
   const ids = Object.keys(users).filter(k => users[k].role === "student");
   const rows = pointRows(await readResults(store, ids));
   const week = {}, all = {}, prevWeek = {};
-  const add = (map, r) => { const p = map[r.user] || (map[r.user] = { id: r.user, points: 0, tests: 0 }); p.points += r.score; p.tests++; };
+  const add = (map, r) => { const p = map[r.user] || (map[r.user] = { id: r.user, points: 0, tests: 0 }); p.points += r.score * (r.x2 ? 2 : 1); p.tests++; };
   for (const r of rows) {
     add(all, r);
     if (r.time >= since) add(week, r);
@@ -445,7 +489,11 @@ async function leaderboard(store, users, me) {
   // Star of the week: last week's top scorer(s), shown in the banner all of this week.
   const pv = Object.values(prevWeek), best = Math.max(0, ...pv.map(p => p.points));
   const star = best > 0 ? { names: pv.filter(p => p.points === best).map(p => users[p.id]?.name || display(p.id)), points: best } : null;
-  return { since, week: rankBoard(week, users, me), all: rankBoard(all, users, me), improved, star };
+  const coins = await coinsMap(store, ids);
+  const out = { since, week: rankBoard(week, users, me), all: rankBoard(all, users, me), improved, star };
+  for (const b of [out.week, out.all]) for (const p of b.top) p.coins = coins[p.id] ?? 0;
+  if (out.week.me) out.week.me.coins = out.all.me.coins = coins[me] ?? 0;
+  return out;
 }
 
 
@@ -698,6 +746,7 @@ async function adminAction(store, users, adminId, f) {
     if (!name) return ["The name cannot be empty.", true];
     if (password.length < 4) return ["A password needs at least 4 characters.", true];
     users[id].name = name; users[id].password = password;
+    if (users[id].role === "admin" || users[id].role === "teacher") users[id].host = f.get("host") === "on";
     await saveUsers(store, users); return [`Saved ${display(id)} (${name}).`, false];
   }
   if (action === "block" || action === "unblock") {
@@ -708,18 +757,21 @@ async function adminAction(store, users, adminId, f) {
   if (action === "add") {
     if (!validId(id)) return ["A user ID uses only letters and numbers, like Roll25.", true];
     if (users[id]) return [`${display(id)} already exists.`, true];
-    if (!name) return ["Type the student's name.", true];
+    if (!name) return ["Type the name.", true];
     if (password.length < 4) return ["A password needs at least 4 characters.", true];
-    users[id] = { name, password, role: "student", blocked: false };
+    const role = f.get("role") === "teacher" ? "teacher" : "student";
+    users[id] = { name, password, role, blocked: false };
+    if (role === "teacher") users[id].host = true;
     await saveUsers(store, users); return [`Added ${display(id)} (${name}).`, false];
   }
   if (action === "delete") {
-    if (!users[id] || users[id].role !== "student") return ["Only student accounts can be deleted.", true];
+    if (!users[id] || !["student", "teacher"].includes(users[id].role)) return ["Only student and teacher accounts can be deleted.", true];
     const gone = users[id].name;
     delete users[id];
     await saveUsers(store, users);
     try { await store.delete("results/" + id); } catch (e) {}
     try { await store.delete("mistakes/" + id); } catch (e) {}
+    try { await store.delete("wallet/" + id); } catch (e) {}
     return [`Deleted ${display(id)} (${gone}) and their scores.`, false];
   }
   if (action === "clearlog") {
@@ -739,8 +791,9 @@ async function adminAction(store, users, adminId, f) {
 function quizExtras(id, account) {
   const admin = account.role === "admin";
   return `<div id="aaHello" role="status"><b>Hi, ${esc(account.name)}!</b> Welcome to AICE Abhyaas.</div>
-<div id="aaBar"><a href="/__account" title="My account and sign out">👤 ${esc(account.name)}</a><a href="/me/" class="aaN">📊 My progress</a><button type="button" id="aaSuggest">💡 Suggestion</button>${admin ? '<a href="/__admin">⚙️ Admin</a>' : ""}</div>
+<div id="aaBar"><a href="/__account" title="My account and sign out">👤 ${esc(account.name)}</a><a href="/me/" class="aaN">📊 My progress</a>${account.role === "student" ? '<a href="/me/#power" id="aaCoins" title="Your coins: spend them in the power-up shop">🪙 …</a>' : ""}<button type="button" id="aaSuggest">💡 Suggestion</button>${admin ? '<a href="/__admin">⚙️ Admin</a>' : ""}</div>
 <div id="aaPlay"><button type="button" id="aaReportBtn" title="Report a problem with this question">⚠️ Report</button><button type="button" id="aaProjBtn" title="Big screen mode for a projector">📽️ Projector</button></div>
+<div id="aaShop" class="aaShopWrap" hidden><div class="aaBox" role="dialog" aria-modal="true" aria-labelledby="aaShopT" style="max-width:720px"><div class="aaTop2"><h2 id="aaShopT" style="margin:0">⚡ Power-up shop</h2><span id="aaShopInfo"></span></div><div id="aaShopBody"></div><div style="text-align:right"><button type="button" id="aaShopClose">Back to quiz</button></div></div></div>
 <div id="aaModal" hidden><div class="aaBox" role="dialog" aria-modal="true" aria-labelledby="aaMT"><h2 id="aaMT"></h2><p id="aaMQ"></p>
 <label id="aaRL" for="aaReason">What is wrong?</label><select id="aaReason"><option>The answer marked right is wrong</option><option>Spelling or typing mistake</option><option>Picture problem</option><option>The question is unclear</option><option>Other</option></select>
 <label for="aaNote" id="aaNL">Anything to add? (optional)</label><textarea id="aaNote" maxlength="600"></textarea><p id="aaMsg" role="status"></p>
@@ -761,7 +814,8 @@ body.lobby{padding-bottom:58px}
 .aaCard{flex:1;min-width:240px;padding:12px 14px;border-radius:14px;background:rgba(56,20,50,.85);border:1px solid rgba(255,255,255,.16);color:#fff;font:400 .92rem Rubik,system-ui,sans-serif}
 .aaCard b{font-weight:700}.aaCard .ok{color:#7df0b5}.aaCard .due{color:#ffd25c}html.light .aaCard{background:#fff;color:#320d2d;border-color:#ecd3e2}
 .aaStreak{flex:0 0 auto;min-width:0;text-align:center;font-weight:700}
-#aaModal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px}#aaModal[hidden]{display:none}
+#aaModal,#aaShop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px}#aaModal[hidden],#aaShop[hidden]{display:none}
+#aaShopClose{font:700 .95rem Rubik,system-ui,sans-serif;padding:10px 16px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;cursor:pointer}
 .aaBox{width:100%;max-width:460px;background:#3a1434;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:22px;font:400 1rem Rubik,system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .aaBox h2{margin:0 0 6px;font-size:1.25rem}.aaBox p{margin:0 0 8px;color:#e9cde1;font-size:.92rem;line-height:1.4}.aaBox label{display:block;margin:12px 0 6px;font-size:.88rem;color:#e9cde1}
 .aaBox select,.aaBox textarea{width:100%;font:inherit;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff}.aaBox select option{color:#000}.aaBox textarea{min-height:90px}
@@ -769,6 +823,18 @@ body.lobby{padding-bottom:58px}
 #aaBoard{margin-top:18px}#aaBoard table{width:100%;border-collapse:collapse}#aaBoard td,#aaBoard th{padding:8px 10px;text-align:left;border-bottom:1px solid rgba(127,127,127,.25)}#aaBoard tr.me{background:rgba(255,210,92,.22);font-weight:700}
 html.aaProj body.playing main.arena{zoom:1.3}
 html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!important}
+#aaPow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:12px auto 0;max-width:900px;font:600 .9rem Rubik,system-ui,sans-serif}
+#aaPow .aaPowT{opacity:.8;margin-right:4px}
+#aaPow button{font:inherit;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,210,92,.6);background:rgba(255,210,92,.12);color:inherit;cursor:pointer}
+#aaPow button:hover:not(:disabled){background:#ffd25c;color:#320d2d}#aaPow button:disabled{opacity:.4;cursor:default}
+#aaPow button b{margin-left:4px;padding:0 6px;border-radius:999px;background:rgba(0,0,0,.25)}
+#aaPow .aaHint{flex-basis:100%;text-align:center;padding:8px 12px;border-radius:12px;background:rgba(255,210,92,.15);font-weight:500}
+.answer.aaGone{visibility:hidden}
+#aaShop .aaGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+#aaShop .aaItem{border:1px solid rgba(127,127,127,.35);border-radius:14px;padding:10px 12px;font-size:.9rem;line-height:1.35}
+#aaShop .aaItem b{font-size:1rem}#aaShop .aaItem button{margin-top:8px;width:100%;font:700 .9rem Rubik,system-ui,sans-serif;padding:8px;border-radius:10px;border:0;background:#ffd25c;color:#320d2d;cursor:pointer}
+#aaShop .aaItem button:disabled{opacity:.45;cursor:default}#aaShop .aaTop2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#aaToast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:999px;background:#ffd25c;color:#320d2d;font:600 .95rem Rubik,system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 .aaCard.late{border-color:#ff7a8f;background:rgba(150,30,55,.9)}.aaCard.late .due{color:#ffd0d7;font-weight:700}html.light .aaCard.late{background:#ffe3e8;border-color:#e5485f}html.light .aaCard.late .due{color:#b3243c}
 .aaStar{padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,#ffd25c,#ffb347);color:#320d2d;font:600 1rem Rubik,system-ui,sans-serif}
 .aaQ .aaQq{font-size:1.05rem;font-weight:600;margin:6px 0 10px;line-height:1.4}.aaQ .aaQo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -784,7 +850,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
 @media(max-width:900px){#aaBar{position:static;justify-content:center;margin:0 auto 28px;padding:0 12px}#aaHello{top:70px;white-space:normal;width:max-content;max-width:92vw;text-align:center}#aaPlay{top:auto;bottom:8px;right:8px}#aaProjBtn{display:none}}
 </style>
 <script>(function(){
- var P='quizvolt6.v1.run.',SENT='aa.sent.v2',set=Storage.prototype.setItem,modesN=['Practice','Team-wise','Roll no. wise'],ME=${JSON.stringify(account.role)},CAN_CLASS=ME==='class'||ME==='admin';
+ var P='quizvolt6.v1.run.',SENT='aa.sent.v2',set=Storage.prototype.setItem,modesN=['Practice','Team-wise','Roll no. wise'],ME=${JSON.stringify(account.role)},CAN_CLASS=ME==='class'||ME==='admin'||ME==='teacher';
  if(!CAN_CLASS)document.documentElement.classList.add('aaNoClass');
  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
  function $(s){return document.querySelector(s);}
@@ -805,7 +871,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
    if(g.mode&&CAN_CLASS&&qa.length)sendClassRun(g,qa,subj,chap);
    var body={source:'AICE',runId:g.id,ch:g.ch,subject:subj,chapter:chap,test:(g.n%500)+1,mode:modesN[g.mode]||'Practice',score:correct,total:g.total,answered:a.length,wrong:wrong,skipped:skipped,timeout:timeout,ended:g.status==='ended',qa:qa};
    return fetch('/__api/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin',keepalive:true});
-  }).then(function(r){if(r&&r.ok){s=sent();s[key]=1;set.call(localStorage,SENT,JSON.stringify(s));if(g.status==='complete'){boardFor=g.id;decorate();}}}).catch(function(){});
+  }).then(function(r){if(r&&r.ok){r.clone().json().then(function(j){if(j&&j.x2)toast('✖️2 Double points! This test counts twice.');refreshCoins();}).catch(function(){});s=sent();s[key]=1;set.call(localStorage,SENT,JSON.stringify(s));if(g.status==='complete'){boardFor=g.id;decorate();}}}).catch(function(){});
  }
  function winnerOf(g){
   if(g.mode!==1||g.status!=='complete')return '';
@@ -822,7 +888,8 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
  Storage.prototype.setItem=function(k,v){set.call(this,k,v);try{if(this===window.localStorage&&String(k).indexOf(P)===0)report(JSON.parse(v));}catch(e){}};
  // ---- home screen: announcement, assigned tests, streak ----
  function loadHome(){fetch('/__api/home',{credentials:'same-origin'}).then(function(r){return r.ok?r.json():null;}).then(function(h){home=h;var t=$('#aaTop');if(t)t.remove();decorate();
-  if(h&&h.qotd)bank().then(function(b){QB=b;paintQ();});}).catch(function(){});}
+  if(h&&h.qotd)bank().then(function(b){QB=b;paintQ();});
+  if(h){paintCoins();if(h.froze)toast('🧊 Streak freeze used for '+h.froze+' missed day'+(h.froze>1?'s':'')+'. Your streak is safe!');}}).catch(function(){});}
  function dayAfter(d){try{return new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10);}catch(e){return '';}}
  // ---- question of the day ----
  var QB=null,qSub=null,qPicks={};
@@ -886,11 +953,11 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   var B=boardTab==='all'?d.all:d.week;
   var h='<div class="panel" id="aaBoard"><h2>🏆 Class leaderboard</h2><div class="aaTabs"><button type="button" data-aab="week" class="'+(boardTab==='week'?'on':'')+'">This week</button><button type="button" data-aab="all" class="'+(boardTab==='all'?'on':'')+'">All time</button></div>';
   if(!d.enabled)h+='<p style="opacity:.75">Only you (admin) can see this; it is off for students.</p>';
-  if(B.me)h+=B.me.rank?'<p>You are <b>'+(MEDAL[B.me.rank-1]||'#'+B.me.rank)+'</b> of '+B.players+' with <b>'+B.me.points+' points</b>.</p>':'<p>Answer practice questions correctly to get points. You have 0 so far'+(boardTab==='week'?' this week':'')+'.</p>';
+  if(B.me)h+=B.me.rank?'<p>You are <b>'+(MEDAL[B.me.rank-1]||'#'+B.me.rank)+'</b> of '+B.players+' with <b>'+B.me.points+' points</b>'+(B.me.coins!=null?' and <b>🪙 '+B.me.coins+' coins</b>':'')+'.</p>':'<p>Answer practice questions correctly to get points. You have 0 so far'+(boardTab==='week'?' this week':'')+'.</p>';
   if(d.improved&&boardTab==='week')h+='<p>📈 Most improved this week: <b>'+esc(d.improved.name)+'</b> (+'+d.improved.up+' points on last week)</p>';
-  if(B.top.length)h+='<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>Tests</th></tr></thead><tbody>'+B.top.map(function(p){return '<tr'+(p.me?' class="me"':'')+'><td>'+(MEDAL[p.rank-1]||p.rank)+'</td><td>'+esc(p.name)+'</td><td><b>'+p.points+'</b></td><td>'+p.tests+'</td></tr>';}).join('')+'</tbody></table>';
+  if(B.top.length)h+='<table><thead><tr><th>#</th><th>Name</th><th>Points</th><th>🪙 Coins</th><th>Tests</th></tr></thead><tbody>'+B.top.map(function(p){return '<tr'+(p.me?' class="me"':'')+'><td>'+(MEDAL[p.rank-1]||p.rank)+'</td><td>'+esc(p.name)+'</td><td><b>'+p.points+'</b></td><td>'+(p.coins!=null?p.coins:'–')+'</td><td>'+p.tests+'</td></tr>';}).join('')+'</tbody></table>';
   else h+='<p>No points yet'+(boardTab==='week'?' this week':'')+'.</p>';
-  h+='<p style="opacity:.7;font-size:.85rem">+1 point for every correct answer in Practice mode and on the practice page. No minus marks. Repeating the same test on the same day does not add points.</p>';
+  h+='<p style="opacity:.7;font-size:.85rem">+1 point (and 1 🪙 coin) for every correct answer in Practice mode and on the practice page. No minus marks. Repeating the same test on the same day does not add points.</p>';
   return h+'</div>';
  }
  // ---- class review after a Class Quiz (6S and Admin) ----
@@ -924,11 +991,91 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   location.href=((window.AA&&AA.BASE)||'/')+'me/?replay=1#practice';
  }
  var decorating=false;
+ // ---- coins, power-ups, class lifelines, power-up break ----
+ var POW={fifty:['✂️','50:50'],hint:['💡','Hint'],stop:['⏸️','Stop time'],time:['⏱️','+15 s'],retry:['🔁','Second chance']};
+ var usedQ={k:'',items:{}},hintText='';
+ function toast(t){var el=$('#aaToast');if(!el){el=document.createElement('div');el.id='aaToast';document.body.appendChild(el);}el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(function(){el.hidden=true;},3500);}
+ function paintCoins(){var c=$('#aaCoins');if(c&&home)c.textContent='🪙 '+(home.coins||0)+(home.doubleNext?' · ✖️2 on':'');}
+ function refreshCoins(){if(ME!=='student')return;fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){if(!home)return;home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();}).catch(function(){});}
+ function qOf(b,info){var ch=b.chapters[info.ch];if(!ch)return null;var row=ch.v[info.n%ch.v.length];return ch.q[row[info.i]];}
+ function lifeLeft(info,item){var who=info.mode===1?String(info.i%info.t):'all',max=info.mode===1?1:2,u={};try{u=JSON.parse(localStorage.getItem('aa.life.'+info.id)||'{}');}catch(e){}return max-((u[who]&&u[who][item])||0);}
+ function lifeUse(info,item){var who=info.mode===1?String(info.i%info.t):'all',u={};try{u=JSON.parse(localStorage.getItem('aa.life.'+info.id)||'{}');}catch(e){}u[who]=u[who]||{};u[who][item]=(u[who][item]||0)+1;try{set.call(localStorage,'aa.life.'+info.id,JSON.stringify(u));}catch(e){}}
+ function powList(info){
+  var practice=info.mode===0,l=[];
+  if(practice&&ME!=='student'&&ME!=='admin')return [];
+  if(!practice&&!CAN_CLASS)return [];
+  var items=practice?['fifty','hint','stop','time','retry']:['fifty','hint','stop'];
+  items.forEach(function(it){
+   if((it==='stop'||it==='time')&&(!info.timer||info.feedback||info.stopped))return;
+   if(it==='retry'&&!(info.feedback&&info.last>=1&&info.last<=3&&info.i<info.total-1))return;
+   if((it==='fifty'||it==='hint')&&info.feedback)return;
+   l.push(it);
+  });
+  return l;
+ }
+ function powHtml(){
+  var P=window.QuizVoltPower,info=P&&P.info();if(!info||info.overlay)return '';
+  var k=info.id+':'+info.i;if(usedQ.k!==k){usedQ={k:k,items:{}};hintText='';}
+  var l=powList(info);if(!l.length&&!(info.mode===0&&ME==='student'))return '';
+  var practice=info.mode===0,h='<div id="aaPow" role="group" aria-label="Power-ups"><span class="aaPowT">'+(practice?'⚡ Power-ups':info.mode===1?'🛟 Team '+'ABCDEFGH'.charAt(info.i%info.t)+' lifelines':'🛟 Class lifelines')+'</span>';
+  l.forEach(function(it){var n=practice?((home&&home.inv&&home.inv[it])||0):lifeLeft(info,it);h+='<button type="button" data-aapow="'+it+'"'+(n<=0||usedQ.items[it]?' disabled':'')+' title="'+POW[it][1]+'">'+POW[it][0]+' '+POW[it][1]+'<b>'+n+'</b></button>';});
+  if(hintText)h+='<div class="aaHint">'+hintText+'</div>';
+  return h+'</div>';
+ }
+ function paintPow(){var a=$('main.arena');if(!a)return;var old=$('#aaPow'),html=powHtml();if(!html){if(old)old.remove();return;}var d=document.createElement('div');d.innerHTML=html;var n=d.firstChild;if(old)old.replaceWith(n);else{var ans=a.querySelector('.answers');if(ans&&ans.nextSibling)a.insertBefore(n,ans.nextSibling);else a.appendChild(n);}}
+ function applyPow(it,info){
+  var P=window.QuizVoltPower;
+  if(it==='stop')return P.stopTime();
+  if(it==='time')return P.addTime(15);
+  if(it==='retry')return P.retry();
+  return bank().then(function(b){var q=b&&qOf(b,info);if(!q)return false;
+   if(it==='hint'){var ch=b.chapters[info.ch];hintText='💡 Topic: <b>'+esc(q[5]||ch.title)+'</b> · '+esc(b.subjects[ch.subject])+(q[0]?' textbook page '+esc(q[0]):'');return true;}
+   var wrong=[].filter.call(document.querySelectorAll('main.arena .answer'),function(btn){var t=btn.querySelector('.answerText');return t&&t.textContent!==q[2][0]&&!btn.disabled;});
+   wrong.sort(function(){return Math.random()-.5;}).slice(0,2).forEach(function(btn){btn.classList.add('aaGone');btn.disabled=true;});return true;});
+ }
+ function usePow(it){
+  var P=window.QuizVoltPower,info=P&&P.info();if(!info||usedQ.items[it])return;
+  usedQ.items[it]=1;
+  if(info.mode!==0){lifeUse(info,it);Promise.resolve(applyPow(it,info)).then(paintPow);return;}
+  fetch('/__api/power',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:it})}).then(function(r){return r.json().then(function(j){return [r.ok,j];});})
+   .then(function(x){if(!x[0]){usedQ.items[it]=0;toast(x[1].error||'Could not use it.');return;}home.inv=x[1].inv;Promise.resolve(applyPow(it,info)).then(function(){if(it!=='retry')paintPow();});})
+   .catch(function(){usedQ.items[it]=0;toast('Could not reach the server.');});
+ }
+ // ---- shop (students only; opens once as a 30-second break halfway through a practice test) ----
+ var shopTimer=0;
+ function shopBody(w){
+  var S=w.shop||(home&&home.shop)||{},h='';
+  Object.keys(S).forEach(function(k){var it=S[k],own=(w.inv&&w.inv[k])||0;h+='<div class="aaItem"><b>'+it.icon+' '+esc(it.name)+'</b> <span style="float:right">🪙 '+it.price+'</span><br><span style="opacity:.8">'+esc(it.about)+'</span><br><span style="opacity:.8">You have: <b>'+own+'</b></span><button type="button" data-aabuy="'+k+'"'+(w.coins<it.price?' disabled':'')+'>Buy</button>'+(k==='double'&&own>0&&!w.doubleNext?'<button type="button" data-aause="double" style="background:#4ade80">Turn on for next test</button>':'')+'</div>';});
+  return '<p>'+(w.doubleNext?'✖️2 Double points is ON for your next practice test. ':'')+'Spend coins on power-ups. Your leaderboard points never go down.</p><div class="aaGrid">'+h+'</div>';
+ }
+ function openShop(isBreak){
+  if(ME!=='student')return;
+  var P=window.QuizVoltPower;if(P)P.pause();
+  $('#aaShop').hidden=false;$('#aaShopBody').innerHTML='<p>Loading…</p>';$('#aaShopT').textContent=isBreak?'⚡ Power-up break!':'⚡ Power-up shop';
+  fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();$('#aaShopBody').innerHTML=shopBody(w);$('#aaShopInfo').innerHTML='<b>🪙 '+w.coins+'</b> coins';});
+  clearInterval(shopTimer);
+  if(isBreak){var left=30;$('#aaShopClose').textContent='Back to quiz ('+left+')';shopTimer=setInterval(function(){left--;if(left<=0){closeShop();return;}$('#aaShopClose').textContent='Back to quiz ('+left+')';},1000);}
+  else $('#aaShopClose').textContent='Close';
+ }
+ function closeShop(){clearInterval(shopTimer);$('#aaShop').hidden=true;var P=window.QuizVoltPower;if(P)P.resume();paintPow();}
+ function buy(item,use){
+  fetch(use?'/__api/power':'/__api/shop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:item})}).then(function(r){return r.json().then(function(j){return [r.ok,j];});})
+   .then(function(x){if(!x[0]){toast(x[1].error||'Could not buy it.');return;}return fetch('/__api/wallet').then(function(r){return r.json();}).then(function(w){home.coins=w.coins;home.inv=w.inv;home.doubleNext=w.doubleNext;paintCoins();$('#aaShopBody').innerHTML=shopBody(w);$('#aaShopInfo').innerHTML='<b>🪙 '+w.coins+'</b> coins';toast(use?'✖️2 Double points is on for your next practice test!':'Bought! Use it from the ⚡ Power-ups bar.');});})
+   .catch(function(){toast('Could not reach the server.');});
+ }
+ function checkBreak(){
+  var P=window.QuizVoltPower,info=P&&P.info();if(!info||info.mode!==0||ME!=='student'||!info.feedback||info.total<6)return;
+  if(info.i+1!==Math.floor(info.total/2))return;
+  var key='aa.break.'+info.id;try{if(localStorage.getItem(key))return;set.call(localStorage,key,'1');}catch(e){return;}
+  setTimeout(function(){openShop(true);},600);
+ }
  function decorate(){
   if(decorating)return;decorating=true;
   try{
    var lobby=document.body.className==='lobby'&&$('main.lobbyBody');
    if(lobby&&home&&!$('#aaTop')){var t=topHtml();if(t){var d=document.createElement('div');d.id='aaTop';d.innerHTML=t;lobby.parentNode.insertBefore(d,lobby);}}
+   if(document.body.className==='playing'&&$('main.arena')&&!$('#aaPow'))paintPow();
+   if(document.body.className==='playing')checkBreak();
    var res=$('main.page.results');
    if(!CAN_CLASS){var act=$('.mode.active[data-i="3"]'),pr=$('.mode[data-i="0"]');if(act&&pr)setTimeout(function(){pr.click();},0);}
    if(res&&CAN_CLASS&&!$('#aaReview')&&!res.dataset.aaRv){res.dataset.aaRv='1';
@@ -958,6 +1105,10 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
  }
  document.addEventListener('click',function(e){
   var t=e.target.closest&&e.target.closest('button');if(!t)return;
+  if(t.dataset.aapow){usePow(t.dataset.aapow);return;}
+  if(t.dataset.aabuy){buy(t.dataset.aabuy,false);return;}
+  if(t.dataset.aause){buy(t.dataset.aause,true);return;}
+  if(t.id==='aaShopClose'){closeShop();return;}
   if(t.dataset.aaq!=null){answerQotd(+t.dataset.aaq);return;}
   if(t.dataset.aaqs!=null){qSub=+t.dataset.aaqs;paintQ();return;}
   if(t.dataset.aab){boardTab=t.dataset.aab;var m=$('#aaBoard');if(m&&boardData)m.outerHTML=boardHtml(boardData);return;}
@@ -967,7 +1118,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
   else if(t.id==='aaCancel')closeModal();else if(t.id==='aaSend')send();
   else if(t.id==='aaProjBtn'){var on=document.documentElement.classList.toggle('aaProj');try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();else if(!on&&document.fullscreenElement)document.exitFullscreen();}catch(err){}}
  },true);
- document.addEventListener('keydown',function(e){if($('#aaModal').hidden)return;e.stopPropagation();if(e.key==='Escape')closeModal();},true);
+ document.addEventListener('keydown',function(e){if($('#aaShop')&&!$('#aaShop').hidden){e.stopPropagation();if(e.key==='Escape')closeShop();return;}if($('#aaModal').hidden)return;e.stopPropagation();if(e.key==='Escape')closeModal();},true);
  try{new MutationObserver(watch).observe(document.body,{childList:true,subtree:true});}catch(e){}
  watch();loadHome();
 })();</script>`;
@@ -1038,10 +1189,16 @@ export async function handle(request, store) {
     const qa = Array.isArray(r.qa) ? r.qa : [];
     row.qn = qa.length;
     try { await applyAnswers(store, id, qa.slice(earlier?.qn || 0)); } catch (e) {}
+    const isPractice = row.source === "Practice" || (row.source === "AICE" && (row.mode || "Practice") === "Practice");
+    if (earlier && earlier.x2) row.x2 = true;
+    else if (isPractice) {
+      const w = await getWallet(store, id);
+      if (w.doubleNext) { row.x2 = true; w.doubleNext = false; await store.setJSON("wallet/" + id, w); }
+    }
     list.push(row);
     if (list.length > MAX_RESULTS) list = list.slice(-MAX_RESULTS);
     await store.setJSON(key, list);
-    return json({ saved: true });
+    return json({ saved: true, x2: !!row.x2 });
   }
   if (path === "/__api/my-results") {
     let list = [];
@@ -1051,11 +1208,38 @@ export async function handle(request, store) {
   }
 
 
+  if (path === "/__api/wallet") {
+    const c = await coinsOf(store, id);
+    return json({ coins: c.coins, earned: c.earned, spent: c.spent, inv: c.wallet.inv, doubleNext: !!c.wallet.doubleNext, frozen: (c.wallet.frozen || []).slice(-10), shop: SHOP });
+  }
+  if (path === "/__api/shop" && request.method === "POST") {
+    if (account.role !== "student" && account.role !== "admin") return json({ error: "Only students collect coins." }, 403);
+    let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
+    const item = String(b.item || ""), qty = Math.max(1, Math.min(10, Math.trunc(Number(b.qty) || 1)));
+    if (!SHOP[item]) return json({ error: "That power-up does not exist." }, 400);
+    const c = await coinsOf(store, id), w = c.wallet, cost = SHOP[item].price * qty;
+    if (item === "freeze" && (w.inv.freeze || 0) + qty > 3) return json({ error: "You can hold at most 3 streak freezes." }, 400);
+    if (c.coins < cost) return json({ error: `You need ${cost} coins but have ${c.coins}.`, coins: c.coins }, 400);
+    w.spent += cost; w.inv[item] = (w.inv[item] || 0) + qty;
+    await store.setJSON("wallet/" + id, w);
+    return json({ ok: true, coins: c.coins - cost, inv: w.inv, doubleNext: !!w.doubleNext });
+  }
+  if (path === "/__api/power" && request.method === "POST") {
+    let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
+    const item = String(b.item || "");
+    if (!SHOP[item] || item === "freeze") return json({ error: "That power-up can't be used like this." }, 400);
+    const w = await getWallet(store, id);
+    if (!(w.inv[item] > 0)) return json({ error: `You have no ${SHOP[item].name} left. Buy more in the shop.` }, 400);
+    if (item === "double" && w.doubleNext) return json({ error: "Double points is already on for your next practice test." }, 400);
+    w.inv[item]--; if (item === "double") w.doubleNext = true;
+    await store.setJSON("wallet/" + id, w);
+    return json({ ok: true, inv: w.inv, doubleNext: !!w.doubleNext });
+  }
   if (path === "/__api/summary") {
     const want = url.searchParams.get("id");
     const target = account.role === "admin" && want ? normal(want) : id;
-    const rows = await getJSON(store, "results/" + target, []);
-    return json({ ...summarize(rows), rows: rows.slice(-300).reverse() });
+    const [rows, w] = await Promise.all([getJSON(store, "results/" + target, []), getWallet(store, target)]);
+    return json({ ...summarize(rows, w.frozen), rows: rows.slice(-300).reverse() });
   }
   if (path === "/__api/mistakes") {
     const m = await getJSON(store, "mistakes/" + id, {});
@@ -1101,7 +1285,12 @@ export async function handle(request, store) {
       for (const k of Object.keys(set)) picks[k] = { ch: set[k].ch, q: set[k].q };
       qotd = { date: today, picks, mine: day, hard };
     }
-    return json({ announcement: ann, assignments: mineList, streak: summarize(rows).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today });
+    const w = await getWallet(store, id);
+    const froze = useFreezes(rows, w);
+    if (froze) await store.setJSON("wallet/" + id, w);
+    const coins = Math.max(0, earnedOf(rows.map(r => ({ ...r, user: id }))) - w.spent);
+    return json({ announcement: ann, assignments: mineList, streak: summarize(rows, w.frozen).streak, leaderboard: !!st.leaderboard, name: account.name, role, star, qotd, today,
+      coins, inv: w.inv, doubleNext: !!w.doubleNext, froze, canHost: canHost(account), shop: SHOP });
   }
   if (path === "/__api/qotd" && request.method === "POST") return json({ error: "Questions of the day are switched off." }, 410);
   if (false) {
@@ -1126,7 +1315,7 @@ export async function handle(request, store) {
   }
   if (path === "/__api/classrun" && request.method === "POST") {
     if (!store) return json({ error: "Saving is not available." }, 503);
-    if (account.role !== "class" && account.role !== "admin") return json({ error: "Only the 6S account can save a Class Quiz." }, 403);
+    if (!["class", "admin", "teacher"].includes(account.role)) return json({ error: "Only the 6S account can save a Class Quiz." }, 403);
     let b; try { b = await request.json(); } catch (e) { return json({ error: "Bad data." }, 400); }
     const n = (v, max) => { const x = Math.trunc(Number(v)); return Number.isFinite(x) && x >= 0 && x <= max ? x : null; };
     const ch = n(b.ch, 99), answers = Array.isArray(b.answers) ? b.answers.slice(0, 200).map(x => n(x, 5)) : [];
@@ -1143,7 +1332,7 @@ export async function handle(request, store) {
     return json({ saved: true });
   }
   if (path === "/__api/classruns") {
-    if (account.role !== "class" && account.role !== "admin") return json([]);
+    if (!["class", "admin", "teacher"].includes(account.role)) return json([]);
     return json(await getJSON(store, "classruns", []));
   }
   if (path === "/__api/report" && request.method === "POST") {
@@ -1197,7 +1386,8 @@ export async function handle(request, store) {
     }
     const [log, results, settings, assignments, reports, classruns, qotdToday] = await Promise.all([readLog(store), readResults(store, Object.keys(users)),
       getJSON(store, "settings", {}), getJSON(store, "assignments", []), getJSON(store, "reports", []), getJSON(store, "classruns", []), dayAnswers(store, dayKey(Date.now()))]);
-    return adminPage(id, users, log, results, message, isError, adminExtras(users, results, settings, assignments, reports, classruns, qotdToday));
+    const coins = await coinsMap(store, Object.keys(users).filter(k => users[k].role === "student"));
+    return adminPage(id, users, log, results, message, isError, adminExtras(users, results, settings, assignments, reports, classruns, qotdToday), coins);
   }
   // The quiz page asks for its extra parts (bar, banner, leaderboard, class review ...) here.
   if (path === "/__extras") return new Response(quizExtras(id, account), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
