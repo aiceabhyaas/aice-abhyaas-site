@@ -792,7 +792,7 @@ async function adminAction(store, users, adminId, f) {
 // ---------- injected into the AICE quiz page ----------
 function quizExtras(id, account) {
   const admin = account.role === "admin";
-  return `<div id="aaHello" role="status"><b>Hi, ${esc(account.name)}!</b> Welcome to AICE Abhyaas.</div>
+  return `<div id="aaHello" role="status"><b>Hi, ${esc(account.name)}!</b> <span id="aaGreeting"></span></div>
 <div id="aaBar"><a href="/__account" title="My account and sign out">👤 ${esc(account.name)}</a><a href="/me/" class="aaN">📊 My progress</a>${account.role === "student" ? '<a href="/me/#power" id="aaCoins" title="Your coins: spend them in the power-up shop">🪙 …</a>' : ""}${account.role !== "class" ? `<a href="/live.html${canHost(account) ? "?host=1" : ""}">🎮 ${canHost(account) ? "Host Live Quiz" : "Join Live Quiz"}</a>` : ""}<button type="button" id="aaSuggest">💡 Suggestion</button>${admin ? '<a href="/__admin">⚙️ Admin</a>' : ""}</div>
 <div id="aaPlay"><button type="button" id="aaReportBtn" title="Report a problem with this question">⚠️ Report</button><button type="button" id="aaProjBtn" title="Big screen mode for a projector">📽️ Projector</button></div>
 <div id="aaShop" class="aaShopWrap" hidden><div class="aaBox" role="dialog" aria-modal="true" aria-labelledby="aaShopT" style="max-width:720px"><div class="aaTop2"><h2 id="aaShopT" style="margin:0">⚡ Power-up shop</h2><span id="aaShopInfo"></span></div><div id="aaShopBody"></div><div style="text-align:right"><button type="button" id="aaShopClose">Back to quiz</button></div></div></div>
@@ -852,6 +852,9 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
 @media(max-width:900px){#aaBar{position:static;justify-content:center;margin:0 auto 28px;padding:0 12px}#aaHello{top:70px;white-space:normal;width:max-content;max-width:92vw;text-align:center}#aaPlay{top:auto;bottom:8px;right:8px}#aaProjBtn{display:none}}
 </style>
 <script>(function(){
+ var hour = new Date().getHours();
+ var greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+ document.getElementById('aaGreeting').textContent = greeting + '.';
  var P='quizvolt6.v1.run.',SENT='aa.sent.v2',set=Storage.prototype.setItem,modesN=['Practice','Team-wise','Roll no. wise'],ME=${JSON.stringify(account.role)},CAN_CLASS=ME==='class'||ME==='admin'||ME==='teacher';
  if(!CAN_CLASS)document.documentElement.classList.add('aaNoClass');
  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
