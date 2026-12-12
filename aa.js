@@ -109,12 +109,44 @@
     go('/');
   }
 
+  function setSiteIcon() {
+    document.head.querySelectorAll('link[rel="icon"]').forEach(function (icon) { icon.remove(); });
+    var icon = document.createElement('link');
+    icon.rel = 'icon';
+    icon.type = 'image/svg+xml';
+    icon.href = BASE + 'favicon.svg';
+    document.head.appendChild(icon);
+  }
+
+  function updateQuizHeaderAndMode() {
+    var root = document.getElementById('game');
+    if (!root) return;
+    var mark = root.querySelector('header .brand svg');
+    if (mark && !mark.hasAttribute('data-aice-mark')) {
+      mark.setAttribute('data-aice-mark', '');
+      mark.setAttribute('viewBox', '0 0 32 32');
+      mark.innerHTML = '<path d="M8 24 16 8l8 16M11 19h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    if (document.documentElement.classList.contains('aaNoClass')) root.dataset.practiceOnly = '';
+    if (!Object.prototype.hasOwnProperty.call(root.dataset, 'practiceOnly')) return;
+    root.querySelectorAll('.modes[aria-label="Quiz mode"]').forEach(function (picker) {
+      var practice = picker.querySelector('.mode[data-i="0"][aria-pressed="true"]');
+      if (!practice) return;
+      var label = document.createElement('p');
+      label.className = 'aaPracticeMode';
+      label.textContent = practice.textContent.trim();
+      picker.replaceWith(label);
+    });
+  }
+
   function installTextInterface() {
+    setSiteIcon();
     var style = document.createElement('style');
     style.textContent = [
       'header .tools .tool:not([hidden]){width:auto;padding-inline:9px;white-space:nowrap}',
       'header .tools{flex-wrap:wrap}',
       '.aaStudyPage{display:none} body.lobby .aaStudyPage{display:block;padding:24px 16px} html.aaStudy body.lobby #game > :is(.lobbyBody,#aaTop){display:none}',
+      '.aaPracticeMode{display:flex;align-items:center;min-height:44px;margin:0;font-size:1rem;font-weight:600} #game[data-practice-only] .mode[data-i="3"],#game[data-practice-only] .classModes{display:none!important}',
       '#aaHello[hidden]{display:none!important}'
     ].join('\n');
     document.head.appendChild(style);
@@ -145,6 +177,11 @@
     }
     if (!document.body) return;
     clean(document.body);
+    var game = document.getElementById('game');
+    if (MODE === 'quiz' && game) {
+      updateQuizHeaderAndMode();
+      new MutationObserver(updateQuizHeaderAndMode).observe(game, { childList: true });
+    }
     new MutationObserver(function (records) {
       records.forEach(function (record) {
         if (record.type === 'characterData') clean(record.target);
@@ -177,7 +214,8 @@
     var doc = new DOMParser().parseFromString(html, 'text/html');
     document.title = doc.title || 'AICE Abhyaas';
     document.head.querySelectorAll('style,link[rel="icon"]').forEach(function (n) { n.remove(); });
-    doc.head.querySelectorAll('style,link[rel="icon"]').forEach(function (n) { document.head.appendChild(document.importNode(n, true)); });
+    doc.head.querySelectorAll('style').forEach(function (n) { document.head.appendChild(document.importNode(n, true)); });
+    setSiteIcon();
     document.body.innerHTML = doc.body.innerHTML;
     document.body.className = doc.body.className;
     document.body.querySelectorAll('script').forEach(function (old) { var s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s); });
@@ -589,6 +627,7 @@
         }
       }
       styleQuizShortcuts(document.getElementById('aaBar'));
+      updateQuizHeaderAndMode();
     }).catch(function () {}).finally(function () {
       document.documentElement.classList.remove('aaWait');
     });
