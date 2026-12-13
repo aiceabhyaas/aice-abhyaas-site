@@ -5,6 +5,22 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:
 .brand{color:#fff;font-weight:800;text-decoration:none}.tag{padding:4px 10px;border-radius:999px;background:var(--y);color:#320d2d;font-weight:700;font-size:.85rem}
 #who{margin-left:auto;color:var(--muted);font-size:.9rem}
 main{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
+html[data-host-quiz]{--panel:rgba(36,5,32,.69);background:#270823}
+html[data-host-quiz] body{background:transparent;isolation:isolate}
+html[data-host-quiz] body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:#370b25;
+  background:radial-gradient(ellipse at 45% -20%,#751244 0%,#510d32 45%,#2a071c 95%);
+}
+html[data-host-quiz] body::after{
+  content:"";position:fixed;inset:-10% -15% 22%;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(255,228,244,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,228,244,.045) 1px,transparent 1px);
+  background-size:119px 119px;
+  transform:perspective(760px) rotateX(-10deg) rotateZ(-4deg);
+  -webkit-mask-image:linear-gradient(to bottom,#000 4%,transparent 82%);
+  mask-image:linear-gradient(to bottom,#000 4%,transparent 82%);
+}
+html[data-host-quiz] header{background:rgba(39,4,26,.34);border-bottom-color:rgba(255,255,255,.08)}
 h1{font-size:1.7rem;margin:6px 0 12px}h2{margin:18px 0 8px}
 .muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
 label{display:block;margin:12px 0 6px;color:var(--muted);font-size:.9rem}
