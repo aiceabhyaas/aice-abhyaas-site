@@ -447,35 +447,41 @@
       });
       return panel;
     }
-    function moreOption(selector, label, icon) {
-      return '<button type="button" data-shortcut="' + selector + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg><span>' + label + '</span></button>';
-    }
-    var more = addPanel('aaMorePanel', 'More', '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
-      moreOption('#aaSuggest', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>') +
-      (document.querySelector('[data-study-shell]') ? '' : moreOption('#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>') +
-      moreOption('#themeBtn', 'Dark/Light<small data-theme-mode></small>', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>') +
-      moreOption('#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>')));
-    var themeMode = more.querySelector('[data-theme-mode]');
-    function updateThemeMode() {
-      if (!themeMode) return;
-      themeMode.textContent = document.documentElement.classList.contains('light') ? 'Current: Light' : 'Current: Dark';
-    }
-    new MutationObserver(updateThemeMode).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    updateThemeMode();
-    more.addEventListener('click', function (event) {
-      var item = event.target.closest('[data-shortcut]');
-      if (!item) return;
-      var original = document.querySelector(item.dataset.shortcut);
-      if (item.dataset.shortcut !== '#themeBtn') closePanel(true);
-      if (original) original.click();
-      if (item.dataset.shortcut === '#aaSuggest') {
-        var modal = document.getElementById('aaModal');
-        if (!modal || modal.hidden) return;
-        modal.classList.add('aaSuggestion');
-        document.getElementById('aaMT').textContent = 'Suggestion';
-        document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
-        document.getElementById('aaNote').removeAttribute('placeholder');
+    // Suggestion, History, Dark/Light and Sound sit straight in the sidebar (no "More" menu).
+    var onStudy = !!document.querySelector('[data-study-shell]');
+    [
+      ['#aaSuggest', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>'],
+      ['#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>'],
+      ['#themeBtn', 'Theme', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>'],
+      ['#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>']
+    ].forEach(function (item) {
+      if (onStudy && item[0] !== '#aaSuggest') return;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'aaRailDirect';
+      button.dataset.shortcut = item[0];
+      button.setAttribute('aria-label', item[1]);
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + item[2] + '</svg><span class="aaRailLabel">' + item[1] + '</span>';
+      bar.insertBefore(button, bar.querySelector('.aaRailProfile'));
+      if (item[0] === '#themeBtn') {
+        var themeLabel = button.querySelector('.aaRailLabel');
+        var updateTheme = function () { themeLabel.textContent = 'Dark/Light (now ' + (document.documentElement.classList.contains('light') ? 'Light' : 'Dark') + ')'; };
+        new MutationObserver(updateTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        updateTheme();
       }
+      button.addEventListener('click', function () {
+        closePanel(false);
+        var original = document.querySelector(item[0]);
+        if (original) original.click();
+        if (item[0] === '#aaSuggest') {
+          var modal = document.getElementById('aaModal');
+          if (!modal || modal.hidden) return;
+          modal.classList.add('aaSuggestion');
+          document.getElementById('aaMT').textContent = 'Suggestion';
+          document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
+          document.getElementById('aaNote').removeAttribute('placeholder');
+        }
+      });
     });
     [
       ['saved-questions', '<path d="M6 4h12v16l-6-4-6 4z"/>'],
@@ -511,7 +517,7 @@
   // Sidebar order: study things first, then playing, then admin/help/more; the profile stays at the bottom.
   function orderRail(bar) {
     var profile = bar.querySelector('.aaRailProfile');
-    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Live Quiz', 'Coins'], ['Admin', 'Help', 'More']];
+    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Live Quiz', 'Coins'], ['Admin', 'Suggestion', 'History', 'Theme', 'Sound', 'Help']];
     var items = [].slice.call(bar.children).filter(function (el) { return /^(A|BUTTON)$/.test(el.tagName) && el !== profile && el.getAttribute('aria-label'); });
     function find(name) { return items.filter(function (el) { var l = el.getAttribute('aria-label'); return l === name || l.indexOf(name) >= 0 || (name === 'Coins' && el.id === 'aaCoins'); })[0]; }
     groups.forEach(function (names, g) {
