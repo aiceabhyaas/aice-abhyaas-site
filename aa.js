@@ -297,7 +297,7 @@
 
   if (MODE === 'live') return;   // the Live Quiz page lets guests in; it checks sign-in itself
 
-  var studyPages = { 'saved-questions': 'Saved Questions', 'daily-challenges': 'Daily Challenges', help: 'Help' };
+  var studyPages = { 'saved-questions': 'Saved Questions', help: 'Help' };
   function readSavedQuestions(key) {
     try { return JSON.parse(localStorage.getItem(key)) || {}; }
     catch (e) { return {}; }
@@ -334,26 +334,6 @@
       showBackArrow(back);
       back.addEventListener('click', handlePageBack);
       if (view === 'saved-questions' && !shell) content.textContent = 'Start a quiz, answer a question, then select Save question beside the answer explanation.';
-      if (view === 'daily-challenges') {
-        if (!shell) content.textContent = 'Daily Challenges are currently turned off.';
-        var watchAnswers;
-        function moveChallenge() {
-          var challenge = root.querySelector('#aaQ');
-          if (!challenge) return;
-          var completed = document.createElement('p');
-          completed.setAttribute('role', 'status');
-          function updateCompletion() {
-            completed.textContent = /All done for today/.test(challenge.textContent) ? 'You have completed the daily challenge.' : '';
-          }
-          if (watchAnswers) watchAnswers.disconnect();
-          watchAnswers = new MutationObserver(updateCompletion);
-          watchAnswers.observe(challenge, { childList: true, subtree: true, characterData: true });
-          content.replaceChildren(completed, challenge);
-          updateCompletion();
-        }
-        new MutationObserver(moveChallenge).observe(root, { childList: true, subtree: true });
-        moveChallenge();
-      }
       if (view !== 'saved-questions') return;
     }
 
@@ -499,7 +479,6 @@
     });
     [
       ['saved-questions', '<path d="M6 4h12v16l-6-4-6 4z"/>'],
-      ['daily-challenges', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'],
       ['help', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2l-1 1c-.4.4-.5.7-.5 1.5m0 2.5h.01"/>']
     ].forEach(function (item) {
       var link = document.createElement('a');
@@ -532,7 +511,7 @@
   // Sidebar order: study things first, then playing, then admin/help/more; the profile stays at the bottom.
   function orderRail(bar) {
     var profile = bar.querySelector('.aaRailProfile');
-    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions', 'Daily Challenges'], ['Live Quiz', 'Coins'], ['Admin', 'Help', 'More']];
+    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Live Quiz', 'Coins'], ['Admin', 'Help', 'More']];
     var items = [].slice.call(bar.children).filter(function (el) { return /^(A|BUTTON)$/.test(el.tagName) && el !== profile && el.getAttribute('aria-label'); });
     function find(name) { return items.filter(function (el) { var l = el.getAttribute('aria-label'); return l === name || l.indexOf(name) >= 0 || (name === 'Coins' && el.id === 'aaCoins'); })[0]; }
     groups.forEach(function (names, g) {

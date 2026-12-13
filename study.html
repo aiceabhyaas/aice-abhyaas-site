@@ -48,13 +48,6 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 </div>
 <p data-study-status role="status"></p>
 </section>
-<section data-study-view="daily-challenges" hidden>
-<h1>Daily Challenges</h1>
-<div data-study-content>
-<p>Daily Challenges are currently turned off.</p>
-<p>When challenges are available, answer today’s questions here. You’ll see a confirmation after completing the day’s challenge.</p>
-</div>
-</section>
 <section data-study-view="help" hidden>
 <h1>Help</h1>
 <h2>Start a quiz</h2>
@@ -68,7 +61,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 45% -20%,#7
 (function () {
   var view = new URLSearchParams(location.search).get('view');
   var sections = document.querySelectorAll('[data-study-view]');
-  if (view !== 'daily-challenges' && view !== 'help') view = 'saved-questions';
+  if (view !== 'help') view = 'saved-questions';
   sections.forEach(function (section) {
     section.hidden = section.dataset.studyView !== view;
     if (!section.hidden) document.title = section.querySelector('h1').textContent + ' · AICE Abhyaas';
