@@ -124,7 +124,7 @@
       };
       $('#join').onclick = j; $('#jc').onkeydown = function (e) { if (e.key === 'Enter') j(); };
     };
-    if (signed) fetch('/__api/home').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) { ME = h; if (h) { $('#who').textContent = '👤 ' + h.name; if (h.canHost) $('#who').insertAdjacentHTML('beforeend', ' · <a href="live.html?host=1" style="color:#ffd25c">Host Quiz</a>'); if (h.inv) inv = h.inv; } go(); }).catch(go);
+    if (signed) fetch('/__api/home').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) { ME = h; if (h) { $('#who').textContent = '👤 ' + h.name; if (h.inv) inv = h.inv; } go(); }).catch(go);
     else go();
   }
   function runPlayer() {

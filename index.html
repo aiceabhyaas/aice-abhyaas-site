@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="aa.js?v=live-quiz" data-mode="quiz"></script>
+<script src="aa.js?v=quiz-modes" data-mode="quiz"></script>
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -151,6 +151,8 @@ header{height:76px;background:rgba(39,4,26,.34);border-bottom:1px solid rgba(255
 .mode:last-child{flex-grow:1.34}.mode svg{margin-right:9px}
 .mode.active{background:#75325c;border-color:#a86790;color:#fff}
 .mode:hover:not(.active){background:rgba(255,255,255,.1)}
+a.mode{text-decoration:none}
+.aaPracticeMode{display:flex;align-items:center;min-height:44px;margin:0;font-size:1rem;font-weight:600}
 .selectbox{position:relative;justify-content:flex-start;width:100%;font-size:1.1rem}
 .selectbox svg{position:absolute;right:15px;pointer-events:none}
 .selectbox select{background:transparent;-webkit-appearance:none;-moz-appearance:none;appearance:none;border:none;border-radius:inherit;height:100%;width:100%;padding:0 41px 0 19px}
@@ -663,8 +665,10 @@ function unevenTurns(total,teamCount){
  return namesText+' '+(missing.length===1?'gets':'get')+' no turn in the final round ('+Math.floor(total/teamCount)+' questions each).';
 }
 function modePicker(){
- return '<div class="modes" role="group" aria-label="Quiz mode">'+
-  modeButton('Practice',0,mode===0)+modeButton('Class Quiz',3,mode!==0)+'</div>'+
+ var option=root.dataset.quizMode;
+ if(option!=='class'&&option!=='host')return '<p class="aaPracticeMode">Practice</p>';
+ var other=option==='host'?'<a class="mode" href="live.html?host=1">Host Quiz</a>':modeButton('Class Quiz',3,mode!==0);
+ return '<div class="modes" role="group" aria-label="Quiz mode">'+modeButton('Practice',0,mode===0)+other+'</div>'+
   (mode!==0?'<div class="modes classModes" role="group" aria-label="How should the class take turns?">'+
   modeButton('Roll no. wise',2,mode===2)+modeButton('Team-wise',1,mode===1)+'</div>':'');
 }
@@ -698,7 +702,7 @@ function home(){
   s+='<button type="button" class="chapter ch'+chapterColors[i]+(i===chapter?' chosen':'')+'" aria-pressed="'+(i===chapter)+'" data-do="chapter" data-i="'+i+'"><span class="chLabel">'+'Chapter '+chapterNumbers[i]+'</span><span class="mark">'+ic('check',18)+'</span><span class="chapterTitle">'+esc(names[i])+'</span>'+(doneByChapter[i]?'<span class="doneCount">'+doneByChapter[i]+' / '+testsIn(i)+' complete</span>':'')+'</button>';
  }
  s+='</div><div class="choices"><div class="modeBlock"><h2>Quiz mode</h2>'+modePicker()+'</div><div class="sizeBlock" id="settings">'+configuration()+'</div><button class="primary start" data-do="start">'+ic('play',22)+'Choose test</button></div><div id="totals">'+totals()+'</div>';
- for(i=0;i<records.length;i++){if(records[i].status==='active'){var r=records[i];s+='<div class="resume"><button data-do="continue" data-i="'+i+'">'+ic('retry',16)+'Resume '+esc(names[r.ch])+' · '+r.answers.length+'/'+r.total+'</button></div>';break;}}
+ for(i=0;i<records.length;i++){if(records[i].status==='active'&&canPlayMode(records[i].mode)){var r=records[i];s+='<div class="resume"><button data-do="continue" data-i="'+i+'">'+ic('retry',16)+'Resume '+esc(names[r.ch])+' · '+r.answers.length+'/'+r.total+'</button></div>';break;}}
  root.innerHTML=s+storageMessage()+'</div></main>';window.scrollTo(0,0);
 }
 function chooseChapter(index){
@@ -756,7 +760,7 @@ function chooseTest(){
   if(attempt.ch!==chapter)continue;
   var number=attempt.n%500;
   if(attempt.status==='complete'&&completed[number]===undefined)completed[number]=i;
-  if(attempt.status==='active' && active[number]===undefined)active[number]=i;
+  if(attempt.status==='active'&&canPlayMode(attempt.mode)&&active[number]===undefined)active[number]=i;
  }
  var buttons='';
  var shownTests=testsIn(chapter);
@@ -784,15 +788,16 @@ function chooseTest(){
  body+=(remaining?'':'<p class="allDone">You’ve completed all '+shownTests+' tests for this chapter. Open any test to see its results.</p>')+'<div class="testGrid">'+buttons+'</div>';
  popup('tests',names[chapter],body,'wide');
 }
+function canPlayMode(value){return value===0||root.dataset.quizMode==='class';}
 function begin(n){
- if(mode===3)return;
+ if(mode===3||!canPlayMode(mode))return;
  hide();initAudio();
  var now=Date.now();
  current={id:String(now)+'-'+Math.floor(Math.random()*10000),when:now,ch:chapter,mode:mode,t:mode===1?teams:1,total:qty,timerSeconds:timerSeconds,n:n,seed:Math.floor(Math.random()*2000000000),answers:[],status:'active',feedback:false};
  records.unshift(current);storeRun(current);play();
 }
-function resume(g){hide();current=g;applySetup(g);if(g.status==='active')play();else results(g);}
-function applySetup(g){timerSeconds=g.timerSeconds||0;chapter=g.ch;mode=g.mode;if(g.mode===1)teams=g.t;qty=Math.max(15,Math.min(50,g.total));}
+function resume(g){if(g.status==='active'&&!canPlayMode(g.mode))return;hide();current=g;applySetup(g);if(g.status==='active')play();else results(g);}
+function applySetup(g){timerSeconds=g.timerSeconds||0;chapter=g.ch;mode=canPlayMode(g.mode)?g.mode:0;if(mode===1)teams=g.t;qty=Math.max(15,Math.min(50,g.total));}
 function score(g){
  var who=[],i,j,n=g.mode===2?24:g.t,right=0,skipped=0;
  for(i=0;i<n;i++)who.push({name:turn(g,i),pts:0,count:0,run:0,skipped:0,index:i});
@@ -1082,12 +1087,13 @@ function handle(action,i){
   storeRun(current);play();break;
  case 'chapter':chooseChapter(i);chooseTest();break;
  case 'mode':
+  if(!canPlayMode(i))break;
   var fromTests=overlay==='tests';
   if(i!==3||mode===0)mode=i;
   home();
   if(fromTests)chooseTest();
   var picker=fromTests?layer:root;
-  picker.querySelector('.mode[data-i="'+(i===3&&mode===3?2:i)+'"]').focus();
+  var target=picker.querySelector('.mode[data-i="'+(i===3&&mode===3?2:i)+'"]');if(target)target.focus();
   break;
  case 'start':chooseTest();break;
  case 'beginTest':begin(i);break;
@@ -1141,7 +1147,7 @@ document.addEventListener('keydown',function(e){
  if(e.altKey||e.ctrlKey||e.metaKey)return;
  if(overlay){
   if(key===27){e.preventDefault();dismiss();}
-  if(key===9){var f=layer.querySelectorAll('button:not([disabled]),select,textarea'),end=f[f.length-1];if(e.shiftKey&&e.target===f[0]){e.preventDefault();end.focus();}else if(!e.shiftKey&&e.target===end){e.preventDefault();f[0].focus();}}
+  if(key===9){var f=layer.querySelectorAll('button:not([disabled]),a[href],select,textarea'),end=f[f.length-1];if(e.shiftKey&&e.target===f[0]){e.preventDefault();end.focus();}else if(!e.shiftKey&&e.target===end){e.preventDefault();f[0].focus();}}
   return;
  }
  if(e.target.tagName==='SELECT'||e.repeat)return;
@@ -1149,11 +1155,12 @@ document.addEventListener('keydown',function(e){
   if(key===27){e.preventDefault();pause();return;}
   if(!current.feedback&&((key>=49&&key<=52)||(key>=65&&key<=68)||(key>=97&&key<=100))){e.preventDefault();pick(key>=97?key-97:key>=65?key-65:key-49);return;}
   if((key===13||key===32)&&current.feedback&&e.target.tagName!=='BUTTON'){e.preventDefault();next();}
- }else if(view==='home'&&key===13&&e.target.tagName!=='BUTTON'){e.preventDefault();chooseTest();}
+ }else if(view==='home'&&key===13&&e.target.tagName!=='BUTTON'&&e.target.tagName!=='A'){e.preventDefault();chooseTest();}
 });
 ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(function(type){document.addEventListener(type,toggleButtons);});
 window.addEventListener('pagehide',stopClock);
 window.addEventListener('pageshow',startClock);
+root.addEventListener('aice:quiz-mode',function(){if(view==='home'&&!overlay)home();});
 hydrate();home();
 
 }());

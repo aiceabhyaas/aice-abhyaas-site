@@ -133,7 +133,7 @@
     document.head.appendChild(icon);
   }
 
-  function updateQuizHeaderAndMode() {
+  function updateQuizHeader() {
     var root = document.getElementById('game');
     if (!root) return;
     var mark = root.querySelector('header .brand svg');
@@ -149,16 +149,6 @@
     root.querySelectorAll('main.page .split > button[data-do="home"], .resultActions > button[data-do="home"]').forEach(function (control) {
       if (!control.hasAttribute('data-aa-back')) showBackArrow(control);
     });
-    if (document.documentElement.classList.contains('aaNoClass')) root.dataset.practiceOnly = '';
-    if (!Object.prototype.hasOwnProperty.call(root.dataset, 'practiceOnly')) return;
-    root.querySelectorAll('.modes[aria-label="Quiz mode"]').forEach(function (picker) {
-      var practice = picker.querySelector('.mode[data-i="0"][aria-pressed="true"]');
-      if (!practice) return;
-      var label = document.createElement('p');
-      label.className = 'aaPracticeMode';
-      label.textContent = practice.textContent.trim();
-      picker.replaceWith(label);
-    });
   }
 
   function installTextInterface() {
@@ -169,7 +159,6 @@
       'header .tools .tool:not([hidden]){width:auto;padding-inline:9px;white-space:nowrap}',
       'header .tools{flex-wrap:wrap}',
       '.aaStudyPage{display:none} body.lobby .aaStudyPage{display:block;padding:24px 16px} html.aaStudy body.lobby #game > :is(.lobbyBody,#aaTop){display:none}',
-      '.aaPracticeMode{display:flex;align-items:center;min-height:44px;margin:0;font-size:1rem;font-weight:600} #game[data-practice-only] .mode[data-i="3"],#game[data-practice-only] .classModes{display:none!important}',
       '[data-aa-back]{display:inline-grid;place-items:center;box-sizing:border-box;width:34px;height:34px;padding:0;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;text-decoration:none}',
       '[data-aa-back]:hover{background:#8883}',
       '[data-aa-back] svg{width:21px;height:21px;pointer-events:none}',
@@ -206,8 +195,8 @@
     clean(document.body);
     var game = document.getElementById('game');
     if (MODE === 'quiz' && game) {
-      updateQuizHeaderAndMode();
-      new MutationObserver(updateQuizHeaderAndMode).observe(game, { childList: true });
+      updateQuizHeader();
+      new MutationObserver(updateQuizHeader).observe(game, { childList: true });
     }
     new MutationObserver(function (records) {
       records.forEach(function (record) {
@@ -517,7 +506,7 @@
   // Sidebar order: study things first, then playing, then admin/help/more; the profile stays at the bottom.
   function orderRail(bar) {
     var profile = bar.querySelector('.aaRailProfile');
-    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Join Live Quiz', 'Host Quiz', 'Coins'], ['Admin', 'Suggestion', 'History', 'Theme', 'Sound', 'Help']];
+    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Join Live Quiz', 'Coins'], ['Admin', 'Suggestion', 'History', 'Theme', 'Sound', 'Help']];
     var items = [].slice.call(bar.children).filter(function (el) { return /^(A|BUTTON)$/.test(el.tagName) && el !== profile && el.getAttribute('aria-label'); });
     function find(name) { return items.filter(function (el) { var l = el.getAttribute('aria-label'); return l === name || l.indexOf(name) >= 0 || (name === 'Coins' && el.id === 'aaCoins'); })[0]; }
     groups.forEach(function (names, g) {
@@ -565,7 +554,6 @@
       ['a[href="/me/"]', '<path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/>'],
       ['#aaCoins', '<circle cx="12" cy="12" r="8"/><path d="M12 8v8"/>'],
       ['a[href="/live.html"]', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m10 9 5 3-5 3z"/>'],
-      ['a[href="/live.html?host=1"]', '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-2-14 5 3.5-5 3.5z"/>'],
       ['a[href="/__admin"]', '<path d="M12 3 4 6v5c0 5 5 8 8 10 3-2 8-5 8-10V6z"/><path d="m8 12 3 3 5-6"/>']
     ];
     items.forEach(function (item) {
@@ -635,6 +623,12 @@
     ready.then(connectStudyPage);
     Promise.all([extras, ready]).then(function (x) {
       var box = document.createElement('div'); box.innerHTML = x[0];
+      var game = document.getElementById('game');
+      var bar = box.querySelector('#aaBar');
+      if (game && bar) {
+        game.dataset.quizMode = bar.dataset.quizMode || 'practice';
+        game.dispatchEvent(new Event('aice:quiz-mode'));
+      }
       Array.prototype.slice.call(box.childNodes).forEach(function (n) {
         if (n.tagName === 'SCRIPT') { var s = document.createElement('script'); s.textContent = n.textContent; document.body.appendChild(s); }
         else document.body.appendChild(n);
@@ -651,7 +645,7 @@
         }
       }
       styleQuizShortcuts(document.getElementById('aaBar'));
-      updateQuizHeaderAndMode();
+      updateQuizHeader();
     }).catch(function () {}).finally(function () {
       document.documentElement.classList.remove('aaWait');
     });
