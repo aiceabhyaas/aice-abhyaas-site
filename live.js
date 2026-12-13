@@ -1,10 +1,11 @@
 /* AICE Abhyaas · Live Quiz
-   Host (Admin or Teacher): live.html?host=1  → choose questions, show the code, run the quiz on the projector.
+   Teacher: live.html?host=1  → choose questions, show the code, run the quiz on the projector.
    Players: live.html → type the code. Students who are signed in join at once; guests type a name and wait for the host. */
 (function () {
   var app = document.getElementById('app'), $ = function (s) { return document.querySelector(s); };
   var Q = new URLSearchParams(location.search), HOSTING = Q.get('host') === '1';
   var ME = null, BANK = null, timer = 0, tick = 0, offset = 0, last = null;
+  var CODE_PATTERN = /^(?:[23456789A-HJ-NP-Z]{4}|[0-9]{6})$/;
   var POW = { fifty: ['✂️', '50:50'], remove1: ['🪓', 'Remove one'], hint: ['💡', 'Hint'], time: ['⏱️', '+15 s'], stop: ['⏸️', 'Stop time'], double: ['✖️2', 'Double'], speed: ['⚡', 'Speed boost'], shield: ['🛡️', 'Shield'], hide: ['🤫', 'Hide me'] };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(el._t); el._t = setTimeout(function () { el.hidden = true; }, 3200); }
@@ -40,14 +41,14 @@
     if (!AA.token()) { AA.go('/__login?next=' + encodeURIComponent('/live.html?host=1')); return; }
     fetch('/__api/home').then(function (r) { return r.json(); }).then(function (h) {
       ME = h; $('#who').textContent = '👤 ' + h.name;
-      if (!h.canHost) { app.innerHTML = '<div class="panel"><h1>Hosting is not allowed</h1><p class="muted">Only teachers and the admin with “Can host” ticked can host a Live Quiz. Ask the admin.</p><a class="btn y" href="live.html">Join a quiz instead</a></div>'; return; }
+      if (!h.canHost) { app.innerHTML = '<div class="panel"><h1>Only Teacher can host</h1><p class="muted">Sign in to the Teacher account to host a Live Quiz.</p><a class="btn y" href="live.html">Join Live Quiz</a></div>'; return; }
       var code = Q.get('code') || (load('aa.live.host') || {}).code;
       if (code) return runHost(code);
       setup();
     }).catch(function () { app.innerHTML = '<div class="panel"><p>Could not load. Please refresh.</p></div>'; });
   }
   function setup() {
-    app.innerHTML = '<h1>🎮 Host a Live Quiz</h1><div class="panel"><p class="muted">Pick the questions. Students join on their own devices with the code; guests need your OK.</p>' +
+    app.innerHTML = '<h1>🎮 Host Quiz</h1><div class="panel"><p class="muted">Pick the questions. Students can enter the join code on their own devices. Guests need your approval.</p>' +
       '<div class="grid2"><div><label for="hs">Subject</label><select id="hs"></select></div><div><label for="hc">Chapter</label><select id="hc"></select></div></div>' +
       '<div class="grid2"><div><label for="ht">Test number (blank = random questions)</label><input id="ht" type="number" min="1" max="500" placeholder="e.g. 3"></div>' +
       '<div><label for="hn">Questions</label><select id="hn">' + [5, 10, 15, 20, 25, 30].map(function (n) { return '<option' + (n === 10 ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div>' +
@@ -82,7 +83,7 @@
     var h = head;
     if (s.phase === 'lobby') {
       var link = location.origin + AA.BASE + 'live.html';
-      h += '<div class="panel" style="text-align:center"><p class="muted">Go to <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b> and enter</p><div class="code">' + s.code + '</div><p class="muted">' + s.total + ' questions · ' + s.secs + ' seconds each</p></div>' + pendBox +
+      h += '<div class="panel" style="text-align:center"><p class="muted">Enter this join code at <b>' + esc(link.replace(/^https?:\/\//, '')) + '</b></p><div class="code">' + esc(s.code) + '</div><p class="muted">' + s.total + ' questions · ' + s.secs + ' seconds each</p></div>' + pendBox +
         '<div class="panel"><div class="row spread"><h2 style="margin:0">Players (' + s.count + ')</h2><button class="btn y" data-act="start"' + (s.count ? '' : ' disabled') + '>▶ Start quiz</button></div><div class="chips" style="margin-top:12px">' + (s.players.map(function (p) { return '<span class="chip">' + esc(p.name) + '</span>'; }).join('') || '<span class="muted">Waiting for players…</span>') + '</div></div>';
     } else if (s.phase === 'question') {
       h += '<div class="panel"><div class="row spread"><b>Question ' + (s.qi + 1) + ' of ' + s.total + '</b><span class="count">✋ ' + s.answered + ' / ' + s.count + ' answered</span><span id="clock" class="timer"></span></div><div class="bar" style="margin-top:8px"><i id="tbar"></i></div>' +
@@ -106,24 +107,24 @@
   var P = null, inv = {}, answered = {}, myPow = {};
   function playerStart() {
     var signed = !!AA.token();
-    var pre = Q.get('code') || '';
+    var pre = (Q.get('code') || '').trim().toUpperCase();
     var go = function () {
       P = load('aa.live.me');
       if (P && (!pre || pre === P.code)) return runPlayer();
-      app.innerHTML = '<div class="panel" style="max-width:480px;margin:30px auto;text-align:center"><h1>🎮 Join a Live Quiz</h1>' +
-        '<label for="jc">Game code</label><input id="jc" inputmode="numeric" maxlength="6" placeholder="6-digit code" value="' + esc(pre) + '" style="text-align:center;font-size:1.6rem;letter-spacing:.2em">' +
-        (signed ? '<p class="muted">You will join as <b>' + esc(ME ? ME.name : '') + '</b>.</p>' : '<label for="jn">Your name</label><input id="jn" maxlength="24" placeholder="Your name"><p class="muted">Not signed in, so the host must let you in. <a href="' + AA.url('/__login?next=' + encodeURIComponent('/live.html')) + '" style="color:#ffd25c">Students: sign in first</a>.</p>') +
+      app.innerHTML = '<div class="panel" style="max-width:480px;margin:30px auto;text-align:center"><h1>🎮 Join Live Quiz</h1>' +
+        '<label for="jc">Join code</label><input id="jc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="e.g. K7MT" value="' + esc(pre) + '" style="text-align:center;font-size:1.6rem;letter-spacing:.2em;text-transform:uppercase">' +
+        (signed && ME && ME.role !== 'class' ? '<p class="muted">You will join as <b>' + esc(ME.name) + '</b>.</p>' : '<label for="jn">Your name</label><input id="jn" maxlength="24" placeholder="Your name"><p class="muted">The host needs to let guests in.' + (signed ? '' : ' <a href="' + AA.url('/__login?next=' + encodeURIComponent('/live.html')) + '" style="color:#ffd25c">Students: sign in first</a>.') + '</p>') +
         '<button class="btn y" id="join" style="width:100%;margin-top:14px">Join</button></div>';
       var j = function () {
-        var code = $('#jc').value.replace(/\D/g, '');
-        if (code.length !== 6) { toast('Type the 6-digit code.'); return; }
+        var code = $('#jc').value.trim().toUpperCase();
+        if (!CODE_PATTERN.test(code)) { toast('Enter the join code shown by the host.'); return; }
         $('#join').disabled = true;
         api('/__live/join', { code: code, name: $('#jn') ? $('#jn').value : '' }).then(function (r) { P = { code: code, pid: r.pid, secret: r.secret, name: r.name, kind: r.kind }; save('aa.live.me', P); runPlayer(); })
           .catch(function (e) { toast(e.message); $('#join').disabled = false; });
       };
       $('#join').onclick = j; $('#jc').onkeydown = function (e) { if (e.key === 'Enter') j(); };
     };
-    if (signed) fetch('/__api/home').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) { ME = h; if (h) { $('#who').textContent = '👤 ' + h.name; if (h.canHost) $('#who').innerHTML += ' · <a href="live.html?host=1" style="color:#ffd25c">Host a quiz</a>'; if (h.inv) inv = h.inv; } go(); }).catch(go);
+    if (signed) fetch('/__api/home').then(function (r) { return r.ok ? r.json() : null; }).then(function (h) { ME = h; if (h) { $('#who').textContent = '👤 ' + h.name; if (h.canHost) $('#who').insertAdjacentHTML('beforeend', ' · <a href="live.html?host=1" style="color:#ffd25c">Host Quiz</a>'); if (h.inv) inv = h.inv; } go(); }).catch(go);
     else go();
   }
   function runPlayer() {
