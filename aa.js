@@ -626,7 +626,8 @@
   // ---- quiz page and My progress: must be signed in ----
   if (!token()) { document.documentElement.style.visibility = 'hidden'; go('/__login?next=' + encodeURIComponent(here())); return; }
   if (MODE === 'quiz') {
-    if (!location.pathname.endsWith('/study.html')) document.documentElement.classList.add('aaWait');
+    // Reveal every quiz/study page only after the shared navigation is installed.
+    document.documentElement.classList.add('aaWait');
     var st = document.createElement('style'); st.textContent = 'html.aaWait body{visibility:hidden}'; document.head.appendChild(st);
     var extras = fetch('/__extras').then(function (r) { if (!r.ok) throw r; return r.text(); });
     var ready = new Promise(function (res) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', res); else res(); });
