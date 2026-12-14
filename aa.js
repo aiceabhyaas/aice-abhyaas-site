@@ -511,7 +511,9 @@
       var button = bar.querySelector('[data-do="' + event.detail.action + '"]');
       if (!button) return;
       feedback.style.top = (button.offsetTop + button.offsetHeight / 2) + 'px';
-      feedback.textContent = event.detail.enabled ? 'On' : 'Off';
+      var isTheme = event.detail.action === 'theme';
+      var labels = isTheme ? ['Light', 'Dark'] : ['Off', 'On'];
+      feedback.textContent = event.detail.enabled ? labels[1] : labels[0];
       feedback.classList.add('show');
       clearTimeout(timer);
       timer = setTimeout(function () { feedback.classList.remove('show'); }, 1100);

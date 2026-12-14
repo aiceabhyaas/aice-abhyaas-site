@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="aa.js?v=toggle-feedback" data-mode="quiz"></script>
+<script src="aa.js?v=theme-feedback" data-mode="quiz"></script>
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -613,7 +613,7 @@ function tone(yes,reverse){
   if(reverse)notes.reverse();
   for(var i=0;i<notes.length;i++){
    var oscillator=audioCtx.createOscillator(),gain=audioCtx.createGain(),time=start+i*.085;
-   var backwards=reverse&&i>0,noteLength=.24;
+   var backwards=reverse&&i===notes.length-1,noteLength=.24;
    oscillator.type='sine';
    oscillator.frequency.value=notes[i];
    if(backwards){
