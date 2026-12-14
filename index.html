@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="aa.js?v=theme-feedback" data-mode="quiz"></script>
+<script src="aa.js?v=sound-categories" data-mode="quiz"></script>
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -566,7 +566,7 @@ for(var ci=0;ci<catalog.length;ci++){
 }
 function subjectName(i){return chapterNumbers[i]?subjects[chapterSubjects[i]]:'Earlier quiz';}
 var modes=['Practice','Team-wise','Roll no. wise'],abc='ABCDEFGH',root=document.getElementById('game'),layer=document.getElementById('layer');
-var chapter=0,mode=0,qty=24,teams=3,view='home',overlay='',lastFocus,sel=null,shown=null,current=null,sound=true,audioCtx,toastTimer,storageOK=true,historyFilter=-1,historyMode=-1,completedOnly=false,page=0;
+var chapter=0,mode=0,qty=24,teams=3,view='home',overlay='',lastFocus,sel=null,shown=null,current=null,toastTimer,storageOK=true,historyFilter=-1,historyMode=-1,completedOnly=false,page=0;
 var PREFIX='quizvolt6.v1.',records=[],testCount=100,maxTests=200,canFS=document.documentElement;
 function esc(x){return String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function load(k,def){try{var value=window.localStorage.getItem(PREFIX+k);return value===null?def:JSON.parse(value);}catch(e){storageOK=false;return def;}}
@@ -578,7 +578,6 @@ function hydrate(){
  }catch(e){storageOK=false;}
  for(var j=0;j<keys.length;j++){var z=load(keys[j],null);if(z&&z.id&&z.answers&&book[z.ch]){records.push(z);}}
  records.sort(function(a,b){return b.when-a.when;});
- sound=load('sound',true);keep('sound',sound);
  theme=load('theme','dark')==='light'?'light':'dark';applyTheme();
 }
 function storeRun(g){keep('run.'+g.id,g);}
@@ -601,37 +600,8 @@ function options(g,i){
 function turn(g,i){return g.mode===1?'Team '+abc.charAt(i%g.t):g.mode===2?'Roll No. '+(i%24+1):'Practice';}
 function modeName(g){return g.mode===1?g.t+' teams':modes[g.mode];}
 function msg(s){var t=document.getElementById('toast');t.textContent=s;t.className='show';clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.className='';},3000);}
-function initAudio(){if(!sound||audioCtx)return;try{var AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}catch(e){}}
-function tone(yes,reverse){
- if(!sound)return;
- initAudio();
- if(!audioCtx)return;
- try{
-  if(audioCtx.state==='suspended')audioCtx.resume();
-  var notes=yes?[523.25,659.25,783.99]:[293.66,220];
-  var start=audioCtx.currentTime;
-  if(reverse)notes.reverse();
-  for(var i=0;i<notes.length;i++){
-   var oscillator=audioCtx.createOscillator(),gain=audioCtx.createGain(),time=start+i*.085;
-   var backwards=reverse&&i===notes.length-1,noteLength=.24;
-   oscillator.type='sine';
-   oscillator.frequency.value=notes[i];
-   if(backwards){
-    // Start at the note's ending phase and run the waveform backwards.
-    var phase=2*Math.PI*notes[i]*noteLength;
-    var real=new Float32Array([0,Math.sin(phase)]),imag=new Float32Array([0,-Math.cos(phase)]);
-    oscillator.setPeriodicWave(audioCtx.createPeriodicWave(real,imag,{disableNormalization:true}));
-   }
-   oscillator.connect(gain);
-   gain.connect(audioCtx.destination);
-   gain.gain.setValueAtTime(.0001,time);
-   if(backwards)gain.gain.setValueAtTime(.0001,time+.02);
-   gain.gain.exponentialRampToValueAtTime(.085,time+(backwards ? .228 : .012));
-   gain.gain.exponentialRampToValueAtTime(.0001,time+(backwards ? noteLength : .22));
-   oscillator.start(time);
-   oscillator.stop(time+noteLength);
-  }
- }catch(e){}
+function playQuizSound(category){
+ if(window.AA&&window.AA.playSound)window.AA.playSound(category);
 }
 function full(){return document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement;}
 function toggleFull(){
@@ -799,7 +769,7 @@ function chooseTest(){
   remaining++;
   var resumeIndex=active[n];
   if(resumeIndex===undefined){
-   buttons+='<button class="sub testTile" data-do="beginTest" data-i="'+n+'"'+(mode===3?' disabled':'')+'>'+label+'</button>';
+   buttons+='<button class="sub testTile" data-sound-handled data-do="beginTest" data-i="'+n+'"'+(mode===3?' disabled':'')+'>'+label+'</button>';
   }else{
    buttons+='<button class="sub testTile resumable" data-do="continue" data-i="'+resumeIndex+'">'+label+'<span>Resume · '+modeName(records[resumeIndex])+'<br>'+records[resumeIndex].answers.length+'/'+records[resumeIndex].total+'</span></button>';
   }
@@ -815,7 +785,7 @@ function chooseTest(){
 function canPlayMode(value){return value===0||root.dataset.quizMode==='class';}
 function begin(n){
  if(mode===3||!canPlayMode(mode))return;
- hide();initAudio();
+ hide();playQuizSound('start');
  var now=Date.now();
  current={id:String(now)+'-'+Math.floor(Math.random()*10000),when:now,ch:chapter,mode:mode,t:mode===1?teams:1,total:qty,timerSeconds:timerSeconds,n:n,seed:Math.floor(Math.random()*2000000000),answers:[],status:'active',feedback:false};
  records.unshift(current);storeRun(current);play();
@@ -904,18 +874,18 @@ function play(){
  html+='<h1 class="'+(q[1].length>93?'longQ':'')+'">'+esc(q[1])+'</h1></div><div class="answers" role="group" aria-label="Answer options">';
  for(var k=0;k<4;k++){
   var opt=o[k],text=q[2][opt],banned=!feedback&&g.retryBan&&g.retryBan[i]===opt,state=feedback?(opt===0?' right':choice===opt?' wrong':' dim'):banned?' dim':'';
-  html+='<button type="button" class="answer a'+k+state+(text.length>21?' longer':'')+(text.length>40?' longest':'')+'" data-do="answer" data-i="'+k+'" '+(feedback||banned?'disabled':'')+'><span class="letter">'+abc[k]+'</span><span class="answerText">'+esc(text)+'</span>';
+  html+='<button type="button" class="answer a'+k+state+(text.length>21?' longer':'')+(text.length>40?' longest':'')+'" data-sound-handled data-do="answer" data-i="'+k+'" '+(feedback||banned?'disabled':'')+'><span class="letter">'+abc[k]+'</span><span class="answerText">'+esc(text)+'</span>';
   if(feedback&&(opt===0||choice===opt))html+='<span class="verdict">'+ic(opt===0?'check':'close',24)+'</span>';
   html+='</button>';
  }
  html+='</div>';
  if(feedback){
   var next=done?'See results':g.mode===0?'Next question':'Next · '+turn(g,i+1);
-  html+='<div class="feedback" role="status"><div class="explain"><b class="'+(choice===0?'good':'oops')+'">'+(choice===0?'Correct! +1 point':choice===5?'Time’s up':choice===4?'Skipped':'Not quite')+'</b>'+(q[0]?'<span class="pageno">'+ic('book',16)+subjectName(g.ch)+' · Page '+q[0]+'</span>':'')+'<p>'+esc(q[3])+'</p></div><button class="primary next" data-do="next">'+next+'</button></div>';
+  html+='<div class="feedback" role="status"><div class="explain"><b class="'+(choice===0?'good':'oops')+'">'+(choice===0?'Correct! +1 point':choice===5?'Time’s up':choice===4?'Skipped':'Not quite')+'</b>'+(q[0]?'<span class="pageno">'+ic('book',16)+subjectName(g.ch)+' · Page '+q[0]+'</span>':'')+'<p>'+esc(q[3])+'</p></div><button class="primary next" data-sound-handled data-do="next">'+next+'</button></div>';
  }else{
   html+='<div class="gameFoot">';
   if(g.mode!==1)html+='<span class="footChapter">'+esc(names[g.ch])+'</span>';
-  html+='<span class="keyhint">Press <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> to answer</span><button class="sub compact" data-do="skip">Skip question</button></div>';
+  html+='<span class="keyhint">Press <kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> to answer</span><button class="sub compact" data-sound-handled data-do="skip">Skip question</button></div>';
  }
  if(g.mode===1){
   var finalRoundNotice=i>=g.total-g.total%g.t?unevenTurns(g.total,g.t):'';
@@ -943,11 +913,14 @@ function pick(k){
  if(k<4&&g.retryBan&&g.retryBan[sel]===v){startClock();return;}
  g.answers.push(v);g.feedback=true;
  if(g.answers.length===g.total){g.status='complete';g.end=Date.now();}
- storeRun(g);if(k<4)tone(v===0);play();
+ storeRun(g);
+ var cue=k===5?'timeout':k===4?'skip':v===0?'correct':'wrong';
+ playQuizSound(cue);play();
 }
 function next(){
  if(!current||!current.feedback)return;current.feedback=false;delete current.remainingMs;storeRun(current);
- if(current.answers.length>=current.total)results(current);else play();
+ if(current.answers.length>=current.total){playQuizSound('complete');results(current);}
+ else{playQuizSound('click');play();}
 }
 function pause(){
  var g=current,h='<p class="subtext">'+esc(names[g.ch])+' · '+g.answers.length+' of '+g.total+' answered</p><div class="menu">';
@@ -1102,11 +1075,7 @@ function notifySetting(action,enabled){
 function handle(action,i){
  switch(action){
  case 'sound':
-  if(sound)tone(true,true);
-  sound=!sound;
-  keep('sound',sound);
-  if(sound)tone(true);
-  notifySetting(action,sound);
+  if(window.AA&&window.AA.toggleSound)notifySetting(action,window.AA.toggleSound());
   break;
  case 'theme':
   theme=theme==='light'?'dark':'light';

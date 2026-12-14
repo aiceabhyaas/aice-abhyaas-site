@@ -105,10 +105,10 @@
     if (!list.length) { app.innerHTML = h + '<div class="panel"><p>No mistakes to practise. Finish a test and any wrong answers will appear here.</p></div>'; return; }
     var groups = {};
     list.forEach(function (m) { (groups[m.c] = groups[m.c] || []).push(m); });
-    h += '<div class="row" style="margin:8px 0 18px"><span><b>' + list.length + '</b> mistake' + (list.length === 1 ? '' : 's') + ' in ' + Object.keys(groups).length + ' chapter' + (Object.keys(groups).length === 1 ? '' : 's') + '</span><button class="primary" data-mistakes="all">▶ Practise my mistakes</button></div>';
+    h += '<div class="row" style="margin:8px 0 18px"><span><b>' + list.length + '</b> mistake' + (list.length === 1 ? '' : 's') + ' in ' + Object.keys(groups).length + ' chapter' + (Object.keys(groups).length === 1 ? '' : 's') + '</span><button class="primary" data-sound-handled data-mistakes="all">▶ Practise my mistakes</button></div>';
     Object.keys(groups).forEach(function (c) {
       var ch = BANK.chapters[c];
-      h += '<div class="panel"><div class="row" style="margin:0 0 12px"><h2 style="margin:0">' + esc(ch.title) + ' <span class="muted" style="font-weight:400">· ' + esc(BANK.subjects[ch.subject]) + ' · ' + groups[c].length + '</span></h2><button class="tool" data-mistakes="' + c + '">Practise these</button></div>';
+      h += '<div class="panel"><div class="row" style="margin:0 0 12px"><h2 style="margin:0">' + esc(ch.title) + ' <span class="muted" style="font-weight:400">· ' + esc(BANK.subjects[ch.subject]) + ' · ' + groups[c].length + '</span></h2><button class="tool" data-sound-handled data-mistakes="' + c + '">Practise these</button></div>';
       groups[c].slice(0, 60).forEach(function (m) {
         var row = ch.q[m.q];
         h += '<div class="mist">' + (row[4] ? '<span class="muted">(picture question)</span> ' : '') + '<b>' + esc(row[1]) + '</b><br><span class="a">✓ ' + esc(row[2][0]) + '</span>' + (m.v ? ' &nbsp; <span class="y">✗ ' + esc(optText(row, m.v)) + '</span>' : '') + (row[3] ? '<br><span class="muted">' + esc(row[3]) + '</span>' : '') + (m.w > 1 ? '<br><span class="note">Missed ' + m.w + ' times</span>' : '') + '</div>';
@@ -146,8 +146,8 @@
     h += '<div class="field"><label for="pn">Questions</label><select id="pn">' + [5, 10, 15, 20].map(function (n) { return '<option' + (n === pcount ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div></div>';
     var avail = pdiff === 'Mixed' ? pool.items.length : pool.counts[pdiff];
     if (pdiff !== 'Mixed' && avail < pcount) h += '<p class="note">Only ' + avail + ' ' + pdiff.toLowerCase() + ' question' + (avail === 1 ? '' : 's') + ' so far' + (avail ? '; the test will be shorter.' : '. Try Mixed, or practise more so the class data grows.') + '</p>';
-    h += '<button class="primary" data-start="chapter"' + (avail ? '' : ' disabled') + '>▶ Start practice</button>';
-    if (MIS && MIS.length) h += ' &nbsp; <button class="tool" data-mistakes="all">Practise my ' + MIS.length + ' mistakes instead</button>';
+    h += '<button class="primary" data-sound-handled data-start="chapter"' + (avail ? '' : ' disabled') + '>▶ Start practice</button>';
+    if (MIS && MIS.length) h += ' &nbsp; <button class="tool" data-sound-handled data-mistakes="all">Practise my ' + MIS.length + ' mistakes instead</button>';
     app.innerHTML = h;
   }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -165,6 +165,7 @@
   }
   function begin(items, info) {
     if (!items.length) return;
+    sound('start');
     P = { qs: items.map(function (it) { return { c: it.c, q: it.q, row: BANK.chapters[it.c].q[it.q], order: shuffle([0, 1, 2, 3]) }; }), i: 0, picked: null, score: 0, answers: [], info: info, saved: null };
     renderQuiz();
   }
@@ -174,10 +175,10 @@
     var q = z.qs[z.i], row = q.row, answered = z.picked != null, label = z.info.label || z.info.chapter;
     var h = '<div class="panel"><div class="meta"><span>' + esc(label) + (z.info.difficulty && z.info.difficulty !== 'Mistakes' && z.info.difficulty !== 'Replay' ? ' · ' + esc(z.info.difficulty) : '') + '</span><span>Question ' + (z.i + 1) + ' of ' + z.qs.length + ' · Score ' + z.score + '</span></div><div class="bar"><i style="width:' + Math.round(z.i / z.qs.length * 100) + '%"></i></div>';
     h += '<p class="q">' + esc(row[1]) + '</p><div class="opts">';
-    q.order.forEach(function (oi, k) { var cls = '', off = answered || (q.gone && q.gone[k]) || q.ban === k; if (answered) { if (oi === 0) cls = ' right'; else if (k === z.picked) cls = ' wrong'; } else if (q.gone && q.gone[k]) cls = ' gone'; else if (q.ban === k) cls = ' wrong'; h += '<button class="opt' + cls + '" data-pick="' + k + '"' + (off ? ' disabled' : '') + '><b>' + 'ABCD'.charAt(k) + '</b>' + esc(row[2][oi]) + '</button>'; });
+    q.order.forEach(function (oi, k) { var cls = '', off = answered || (q.gone && q.gone[k]) || q.ban === k; if (answered) { if (oi === 0) cls = ' right'; else if (k === z.picked) cls = ' wrong'; } else if (q.gone && q.gone[k]) cls = ' gone'; else if (q.ban === k) cls = ' wrong'; h += '<button class="opt' + cls + '" data-sound-handled data-pick="' + k + '"' + (off ? ' disabled' : '') + '><b>' + 'ABCD'.charAt(k) + '</b>' + esc(row[2][oi]) + '</button>'; });
     h += '</div>' + powBar(z, q, answered);
     if (answered) { var ok = q.order[z.picked] === 0; h += '<div class="why"><strong style="color:var(--' + (ok ? 'good' : 'bad') + ')">' + (ok ? 'Correct! +1' : 'Not quite') + '</strong><br>' + esc(row[3] || '') + '</div>'; }
-    h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">Report</button></span>' + (answered ? '<button class="primary" data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
+    h += '<div class="row"><span><button class="tool" data-act="end">✕ End</button> <button class="tool" data-act="report">Report</button></span>' + (answered ? '<button class="primary" data-sound-handled data-act="next">' + (z.i + 1 < z.qs.length ? 'Next →' : 'See results') + '</button>' : '<span class="note">Press 1–4 or A–D</span>') + '</div></div>';
     app.innerHTML = h;
   }
   function autoRetry(z, q) {
@@ -186,7 +187,20 @@
     toast('Auto second chance (' + z.auto + '/3): try again!');
     setTimeout(function () { if (P !== z) return; q.ban = z.picked; z.picked = null; z.answers[z.i] = undefined; renderQuiz(); }, 1200);
   }
-  function pick(k) { var z = P; if (!z || z.picked != null || z.i >= z.qs.length) return; var q = z.qs[z.i]; if ((q.gone && q.gone[k]) || q.ban === k) return; z.picked = k; z.answers[z.i] = q.order[k]; if (q.order[k] === 0) z.score++; renderQuiz(); autoRetry(z, q); }
+  function sound(category) { if (AA.playSound) AA.playSound(category); }
+  function pick(k) {
+    var z = P;
+    if (!z || z.picked != null || z.i >= z.qs.length) return;
+    var q = z.qs[z.i];
+    if ((q.gone && q.gone[k]) || q.ban === k) return;
+    z.picked = k;
+    z.answers[z.i] = q.order[k];
+    var correct = q.order[k] === 0;
+    if (correct) z.score++;
+    sound(correct ? 'correct' : 'wrong');
+    renderQuiz();
+    autoRetry(z, q);
+  }
   function finish() {
     var z = P, n = z.answers.filter(function (a) { return a != null; }).length;
     z.qs = z.qs.slice(0, n); z.i = n;
@@ -200,7 +214,7 @@
   function renderDone() {
     var z = P, n = z.qs.length, pc = n ? Math.round(z.score / n * 100) : 0;
     var h = '<div class="panel" style="text-align:center"><div class="muted">' + esc(z.info.label || z.info.chapter) + '</div><div class="big">' + z.score + ' / ' + n + '</div><p>' + pc + '% · ' + (pc >= 80 ? 'Excellent! ' : pc >= 50 ? 'Good going, keep practising!' : 'Keep trying, you will get there!') + '</p><p class="note">' + (z.saved === true ? 'Saved. Wrong answers went to your mistake notebook.' : z.saved === false ? 'Could not save this practice.' : 'Saving…') + '</p>';
-    h += '<div class="row" style="justify-content:center"><button class="tool" data-act="setup">Choose another</button><button class="primary" data-act="again">Practise again</button></div></div>';
+    h += '<div class="row" style="justify-content:center"><button class="tool" data-act="setup">Choose another</button><button class="primary" data-sound-handled data-act="again">Practise again</button></div></div>';
     h += '<div class="panel"><h2>Review</h2>' + z.qs.map(function (q, i) { var ok = z.answers[i] === 0; return '<div class="mist"><b>' + (ok ? '<span class="ok">✓</span>' : '<span class="y">✗</span>') + ' ' + esc(q.row[1]) + '</b><br><span class="a">' + esc(q.row[2][0]) + '</span>' + (ok ? '' : ' &nbsp; <span class="y">you chose: ' + esc(q.row[2][z.answers[i]]) + '</span>') + '</div>'; }).join('') + '</div>';
     app.innerHTML = h;
   }
@@ -326,7 +340,7 @@
       if (v === 0) { r++; right += '<div class="mist">' + head + '<br><span class="a">✓ ' + esc(q[2][0]) + '</span></div>'; }
       else { w++; if (v >= 4) sk++; wrong += '<div class="mist">' + head + '<br><span class="y">✗ ' + (v === 4 ? 'Skipped' : v === 5 ? 'Time over' : esc(q[2][v])) + '</span> &nbsp; <span class="a">✓ ' + esc(q[2][0]) + '</span>' + (q[3] ? '<br><span class="muted">' + esc(q[3]) + '</span>' : '') + '</div>'; }
     });
-    var h = '<div class="row" style="margin:6px 0 10px"><span><b class="ok">Correct ' + r + '</b> · <b class="y">Wrong ' + w + '</b>' + (sk ? ' <span class="muted">(' + sk + ' skipped or time over, counted as wrong)</span>' : '') + '</span><span>' + (w ? '<button class="primary" data-replay="' + esc(c.runId) + '">Play only the wrong questions</button> ' : '') + '<button class="tool" data-act="print">Print</button></span></div>';
+    var h = '<div class="row" style="margin:6px 0 10px"><span><b class="ok">Correct ' + r + '</b> · <b class="y">Wrong ' + w + '</b>' + (sk ? ' <span class="muted">(' + sk + ' skipped or time over, counted as wrong)</span>' : '') + '</span><span>' + (w ? '<button class="primary" data-sound-handled data-replay="' + esc(c.runId) + '">Play only the wrong questions</button> ' : '') + '<button class="tool" data-act="print">Print</button></span></div>';
     return h + '<h3>Wrong and skipped (' + w + ')</h3>' + (wrong || '<p>None! </p>') + '<details><summary><b>Correct (' + r + ')</b></summary>' + (right || '<p class="muted">None.</p>') + '</details>';
   }
   function renderClass() {
@@ -400,7 +414,7 @@
     if (b.dataset.start) { startChapter(); return; }
     if (b.dataset.pick != null) { pick(+b.dataset.pick); return; }
     var a = b.dataset.act;
-    if (a === 'next') { P.i++; P.picked = null; if (P.i >= P.qs.length) finish(); else { renderQuiz(); if (HOME && HOME.role === 'student' && !P.breakDone && P.qs.length >= 6 && P.i === Math.floor(P.qs.length / 2)) { P.breakDone = true; openShop(true); } } }
+    if (a === 'next') { P.i++; P.picked = null; if (P.i >= P.qs.length) { sound('complete'); finish(); } else { sound('click'); renderQuiz(); if (HOME && HOME.role === 'student' && !P.breakDone && P.qs.length >= 6 && P.i === Math.floor(P.qs.length / 2)) { P.breakDone = true; openShop(true); } } }
     else if (a === 'end') { if (confirm('End this practice now? Answered questions will be saved.')) finish(); }
     else if (a === 'report') openReport();
     else if (a === 'print') window.print();

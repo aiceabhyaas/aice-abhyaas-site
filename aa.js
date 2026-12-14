@@ -16,7 +16,83 @@
     return p;
   }
   function go(p) { if (p === '/__logout') { setToken(''); p = '/__login'; } location.href = url(p); }
-  window.AA = { API: API, BASE: BASE, url: url, go: go, token: token,
+  var SOUND_KEY = 'quizvolt6.v1.sound';
+  var soundEnabled = true, soundContext;
+  try { soundEnabled = localStorage.getItem(SOUND_KEY) !== 'false'; } catch (e) {}
+  window.addEventListener('storage', function (event) {
+    if (event.key === SOUND_KEY || event.key === null) soundEnabled = event.newValue !== 'false';
+  });
+
+  var soundPatterns = {
+    click:      { pitches: [720], length: .045, spacing: 0, volume: .03 },
+    correct:    { pitches: [698.46, 1046.50], length: .15, spacing: .06, volume: .066 },
+    wrong:      { pitches: [349.23, 261.63], length: .18, spacing: .084, volume: .063 },
+    skip:       { pitches: [523.25, 392], length: .06, spacing: .048, volume: .044 },
+    timeout:    { pitches: [440, 440], length: .085, spacing: .13, volume: .064 },
+    start:      { pitches: [392, 523.25, 659.25], length: .12, spacing: .082, volume: .058 },
+    complete:   { pitches: [587.33, 739.99, 880, 1174.66], length: .22, spacing: .1, volume: .071 },
+    'sound-on':  { pitches: [523.25, 659.25, 783.99], length: .24, spacing: .085, volume: .085 },
+    'sound-off': { pitches: [783.99, 659.25, 523.25], length: .24, spacing: .085, volume: .085, reverseLast: true }
+  };
+  function playSound(category) {
+    var pattern = soundPatterns[category];
+    if (!soundEnabled || !pattern || document.hidden) return;
+    try {
+      if (!soundContext) {
+        var Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) return;
+        soundContext = new Audio();
+      }
+      if (soundContext.state === 'suspended') {
+        if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+        var resume = soundContext.resume();
+        if (resume) resume.catch(function () {});
+      }
+
+      var start = soundContext.currentTime;
+      var attack = Math.min(.012, pattern.length / 5);
+      var release = pattern.length - Math.min(.02, pattern.length / 8);
+      pattern.pitches.forEach(function (pitch, index) {
+        var time = start + pattern.spacing * index;
+        var backwards = pattern.reverseLast && index === pattern.pitches.length - 1;
+        var oscillator = soundContext.createOscillator();
+        var gain = soundContext.createGain();
+        oscillator.frequency.value = pitch;
+        if (backwards) {
+          var phase = 2 * Math.PI * pitch * pattern.length;
+          var real = new Float32Array([0, Math.sin(phase)]);
+          var imag = new Float32Array([0, -Math.cos(phase)]);
+          oscillator.setPeriodicWave(soundContext.createPeriodicWave(real, imag, { disableNormalization: true }));
+        }
+        oscillator.connect(gain);
+        gain.connect(soundContext.destination);
+        gain.gain.setValueAtTime(.0001, time);
+        if (backwards) gain.gain.setValueAtTime(.0001, time + pattern.length - release);
+        gain.gain.exponentialRampToValueAtTime(pattern.volume, time + (backwards ? pattern.length - attack : attack));
+        gain.gain.exponentialRampToValueAtTime(.0001, time + (backwards ? pattern.length : release));
+        oscillator.start(time);
+        oscillator.stop(time + pattern.length);
+      });
+    } catch (e) {}
+  }
+  function toggleSound() {
+    if (soundEnabled) playSound('sound-off');
+    soundEnabled = !soundEnabled;
+    try { localStorage.setItem(SOUND_KEY, JSON.stringify(soundEnabled)); } catch (e) {}
+    if (soundEnabled) playSound('sound-on');
+    return soundEnabled;
+  }
+  document.addEventListener('click', function (event) {
+    if (!event.isTrusted || event.button || !event.target.closest) return;
+    var control = event.target.closest('button, a[href], summary, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"]');
+    if (!control || control.matches(':disabled, [aria-disabled="true"], [data-sound-handled]')) return;
+    playSound('click');
+  }, true);
+  document.addEventListener('change', function (event) {
+    if (event.isTrusted && event.target.tagName === 'SELECT') playSound('click');
+  }, true);
+
+  window.AA = { API: API, BASE: BASE, url: url, go: go, token: token, playSound: playSound, toggleSound: toggleSound,
     // Live Quiz: read a game's public screen straight from the database (free, no server call)
     livePub: function (code) { return realFetch(RPC, { method: 'POST', headers: { apikey: PUBKEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_code: code }) }).then(function (r) { return r.ok ? r.json() : null; }); } };
   // Back/forward can show an old copy of a page (e.g. the sign-in form with its button still disabled). Always load it fresh.
@@ -454,6 +530,7 @@
       bar.insertBefore(button, bar.querySelector('.aaRailProfile'));
       if (!isSuggestion) {
         button.dataset.do = action;
+        if (action === 'sound') button.dataset.soundHandled = '';
         return;
       }
       button.addEventListener('click', function () {

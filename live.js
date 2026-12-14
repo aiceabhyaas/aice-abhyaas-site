@@ -73,8 +73,25 @@
     poll(); timer = setInterval(poll, 1500);
     tick = setInterval(function () { if (last && last.phase === 'question') clock(last.deadline, last.secs); }, 250);
   }
+  var lastSoundPhase;
+  var phaseOrder = { lobby: 0, question: 1, reveal: 2 };
+  function playPhaseSound(state, player) {
+    var previous = lastSoundPhase;
+    var position = state.phase === 'end' ? Infinity : (state.qi + 1) * 3 + phaseOrder[state.phase];
+    if (previous && previous.code === state.code && previous.position >= position) return;
+    lastSoundPhase = { code: state.code, phase: state.phase, position: position };
+    if (!AA.playSound || !previous || previous.code !== state.code) return;
+    if (state.phase === 'question' && previous.phase === 'lobby') AA.playSound('start');
+    if (state.phase === 'end') AA.playSound('complete');
+    if (state.phase === 'reveal' && player) {
+      var result = state.last[player];
+      var cue = !result || result.c < 0 ? 'timeout' : result.ok ? 'correct' : 'wrong';
+      AA.playSound(cue);
+    }
+  }
   var hostDrawn = '';
   function drawHost(s) {
+    playPhaseSound(s);
     var key = s.phase + ':' + s.qi + ':' + s.answered + ':' + s.players.length + ':' + (s.pending || []).length + ':' + s.count;
     if (key === hostDrawn) return; hostDrawn = key;
     var head = '<div class="row spread"><span class="muted">' + esc(s.subject) + ' · ' + esc(s.chapter) + (s.testMode ? ' &nbsp;<span class="tm">Test mode: no power-ups</span>' : '') + '</span><span class="muted">Code <b style="color:#ffd25c">' + s.code + '</b></span></div>';
@@ -143,6 +160,7 @@
     var h = '<div class="row spread"><span class="muted">' + esc(s.subject) + ' · ' + esc(s.chapter) + '</span><span><b>' + esc(P.name) + '</b>' + (me ? ' · ' + me.score + ' pts' : '') + '</span></div>';
     if (denied) { h += '<div class="panel"><h1>Not allowed</h1><p class="muted">The host did not let you into this quiz.</p></div>'; stopLoops(); save('aa.live.me', null); app.innerHTML = h; return; }
     if (pend) { app.innerHTML = h + '<div class="panel" style="text-align:center"><h1>⏳ Waiting for the host</h1><p class="muted">The host has to let you in. Keep this page open.</p></div>'; return; }
+    if (me) playPhaseSound(s, P.pid);
     if (s.phase === 'lobby') h += '<div class="panel" style="text-align:center"><h1>✅ You’re in!</h1><p class="muted">Waiting for ' + esc(s.host) + ' to start. ' + s.count + ' player' + (s.count === 1 ? '' : 's') + ' so far.</p>' + (s.testMode ? '<p><span class="tm">Test mode: no power-ups</span></p>' : '') + '</div>';
     else if (s.phase === 'question') {
       if (answered[s.qi] != null) h += '<div class="panel" style="text-align:center"><h1>🔒 Answer locked in</h1><p class="muted">You chose <b>' + ABCD[answered[s.qi]] + '</b>. Wait for the others…</p></div>';
