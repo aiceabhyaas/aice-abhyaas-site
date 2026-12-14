@@ -169,7 +169,7 @@
     var protectedText = '.question h1,.answerText,.reviewQ h3,.revisionItem,.aaQq,#aaQ .aaQo,textarea,script,style,svg,[contenteditable]';
     var decorations = /(?:[\u{1F300}-\u{1FAFF}\u{2705}\u{274C}\u{26A0}\u{26A1}\u{2600}\u{2B50}\u{23F3}\u{23F1}]\uFE0F?)[ \t]*/gu;
     var labelSelectors = 'button.tool, a.tool';
-    var textControls = { full: 'Full screen', volume: 'Sound', themeBtn: 'Theme' };
+    var textControls = { full: 'Full screen' };
     function cleanText(node) {
       var parent = node.parentElement;
       if (!parent || parent.closest(protectedText)) return;
@@ -439,37 +439,33 @@
     // Suggestion, History, Dark/Light and Sound sit straight in the sidebar (no "More" menu).
     var onStudy = !!document.querySelector('[data-study-shell]');
     [
-      ['#aaSuggest', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>'],
-      ['#game header [data-do=history]', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>'],
-      ['#themeBtn', 'Theme', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>'],
-      ['#volume', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>']
+      ['suggestion', 'Suggestion', '<path d="M4 5h16v11H9l-5 4zM8 9h8m-8 4h5"/>'],
+      ['history', 'History', '<path d="M4 12a8 8 0 1 1 2 5M4 7v5h5m3-4v5l3 2"/>'],
+      ['theme', 'Dark/Light', '<path d="M20 15a8 8 0 0 1-11-11 8 8 0 1 0 11 11z"/>'],
+      ['sound', 'Sound', '<path d="M4 10h4l5-4v12l-5-4H4zm12-1a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/>']
     ].forEach(function (item) {
-      if (onStudy && item[0] !== '#aaSuggest') return;
+      var action = item[0], isSuggestion = action === 'suggestion';
+      if (onStudy && !isSuggestion) return;
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'aaRailDirect';
-      button.dataset.shortcut = item[0];
       button.setAttribute('aria-label', item[1]);
       button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + item[2] + '</svg><span class="aaRailLabel">' + item[1] + '</span>';
       bar.insertBefore(button, bar.querySelector('.aaRailProfile'));
-      if (item[0] === '#themeBtn') {
-        var themeLabel = button.querySelector('.aaRailLabel');
-        var updateTheme = function () { themeLabel.textContent = 'Dark/Light (now ' + (document.documentElement.classList.contains('light') ? 'Light' : 'Dark') + ')'; };
-        new MutationObserver(updateTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        updateTheme();
+      if (!isSuggestion) {
+        button.dataset.do = action;
+        return;
       }
       button.addEventListener('click', function () {
         closePanel(false);
-        var original = document.querySelector(item[0]);
+        var original = document.getElementById('aaSuggest');
         if (original) original.click();
-        if (item[0] === '#aaSuggest') {
-          var modal = document.getElementById('aaModal');
-          if (!modal || modal.hidden) return;
-          modal.classList.add('aaSuggestion');
-          document.getElementById('aaMT').textContent = 'Suggestion';
-          document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
-          document.getElementById('aaNote').removeAttribute('placeholder');
-        }
+        var modal = document.getElementById('aaModal');
+        if (!modal || modal.hidden) return;
+        modal.classList.add('aaSuggestion');
+        document.getElementById('aaMT').textContent = 'Suggestion';
+        document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
+        document.getElementById('aaNote').removeAttribute('placeholder');
       });
     });
     [
@@ -506,7 +502,7 @@
   // Sidebar order: study things first, then playing, then admin/help/more; the profile stays at the bottom.
   function orderRail(bar) {
     var profile = bar.querySelector('.aaRailProfile');
-    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Join Live Quiz', 'Coins'], ['Admin', 'Suggestion', 'History', 'Theme', 'Sound', 'Help']];
+    var groups = [['Home', 'My progress', 'Leaderboard', 'Saved Questions'], ['Join Live Quiz', 'Coins'], ['Admin', 'Suggestion', 'History', 'Dark/Light', 'Sound', 'Help']];
     var items = [].slice.call(bar.children).filter(function (el) { return /^(A|BUTTON)$/.test(el.tagName) && el !== profile && el.getAttribute('aria-label'); });
     function find(name) { return items.filter(function (el) { var l = el.getAttribute('aria-label'); return l === name || l.indexOf(name) >= 0 || (name === 'Coins' && el.id === 'aaCoins'); })[0]; }
     groups.forEach(function (names, g) {
@@ -602,7 +598,7 @@
       }
     });
     var style = document.createElement('style');
-    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);transition:width .24s ease;display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > :is(a,button):hover,body.lobby #aaBar.aaRail > :is(a,button):focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > :is(a,button):hover,html.light body.lobby #aaBar.aaRail > :is(a,button):focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailSep{display:block;width:28px;height:1px;margin:4px 0;background:#ffffff33;flex-shrink:0}\nhtml.light .aaRailSep{background:#e3c6d8}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}\nhtml.aaRailReady body.lobby #game header :is([data-do=history],#themeBtn,#volume),body.lobby #aaBar.aaRail > #aaSuggest{display:none}\n.aaRailPanel:not([hidden]){position:absolute;left:calc(100% + 8px);transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 76px));max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff30;border-radius:8px;background:#320d2d;color:#fff;font:400 .9rem Rubik,system-ui,sans-serif;box-shadow:0 8px 20px #0004}\n#aaBar .aaRailPanel > button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}\n#aaBar .aaRailPanel > button:hover,#aaBar .aaRailPanel > button:focus-visible{background:#ffffff22}\n.aaRailPanel h2,.aaRailPanel p{margin:5px 8px 10px}\n.aaRailPanel h2{font-size:1rem}\nhtml.light .aaRailPanel{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light #aaBar .aaRailPanel > button:hover,html.light #aaBar .aaRailPanel > button:focus-visible{background:#f2e7ee}\n#aaTop #aaQ{display:none}\n.aaSaveQuestion{margin:6px 10px;padding:5px 8px}\n@media(max-height:560px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:32px;flex-shrink:1;min-height:20px}}\nbody.lobby #aaBar.aaRail:is(:hover,:focus-within){width:min(220px,calc(100vw - 134px))}\nbody.lobby #aaBar.aaRail > :is(a,button){display:flex;align-items:center;justify-content:flex-start;gap:11px;box-sizing:border-box;width:calc(100% - 16px);max-width:none;padding:0 13px;overflow:hidden}\n.aaRail > :is(a,button) > :is(svg,.aaRailAvatar){flex:none}\n.aaRailLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0;transition:opacity .15s ease}\n.aaRail:is(:hover,:focus-within) .aaRailLabel{opacity:1;transition-delay:.08s}\nbody.lobby #aaBar.aaRail .aaRailPanel{left:100%;margin-left:0;max-width:calc(100vw - min(220px,calc(100vw - 134px)) - 8px)}\n#aaBar .aaRailPanel > button{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:8px;white-space:normal;max-width:none}\n#aaBar .aaRailPanel > button svg{width:17px;height:17px}\n#aaBar .aaRailPanel small{display:block;line-height:1.2;opacity:.72}\nhtml.aaStudy body.lobby #game > :is(.lobbyBody,#aaTop){display:none}\n.aaStudyPage{display:none}\nbody.lobby .aaStudyPage{display:block;margin-left:var(--aa-rail-width);padding:32px clamp(14px,4vw,46px);line-height:1.55}\n.aaStudyPage article{max-width:700px;margin:0 auto}\n.aaStudyPage h1{margin:16px 0;font-size:clamp(1.6rem,4vw,2.4rem)}\n.aaStudyPage details{padding:12px 0;border-top:1px solid #8887}\n.aaStudyPage summary{cursor:pointer}\n.aaStudyPage :is(a,button){color:inherit}\n.aaStudyPage button[data-remove-saved]{padding:5px 10px;border:1px solid #8888;border-radius:5px;background:transparent;cursor:pointer}\n#aaModal.aaSuggestion .aaBox{max-width:460px;border-radius:10px;box-shadow:none}\n#aaModal.aaSuggestion h2{margin:0 0 12px;font-size:1.25rem}\n#aaModal.aaSuggestion #aaSend{border-radius:6px}\n#aaShopBody [data-aaspin]{display:none}\n@media(max-width:750px){body.lobby #aaBar.aaRail > :is(a,button){padding:0 8px}}\n@media(prefers-reduced-motion:reduce){body.lobby #aaBar.aaRail,.aaRailLabel{transition:none}}\nbody.lobby #aaBar.aaRail > :is(a,button){font-size:.82rem}\n#volume,#themeBtn,#full{font-size:.78rem}";
+    style.textContent = "body.lobby #aaBar.aaRail{position:fixed;top:0;left:0;bottom:0;box-sizing:border-box;width:var(--aa-rail-width);transition:width .24s ease;display:flex;flex-direction:column;align-items:center;gap:6px;margin:0;padding:12px 0;border:0;border-right:1px solid #ffffff30;border-radius:0;background:#320d2d;color:#fff}\nbody.lobby #aaBar.aaRail > :is(a,button){position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:5px;background:transparent;color:inherit;overflow:visible}\nbody.lobby #aaBar.aaRail > :is(a,button):hover,body.lobby #aaBar.aaRail > :is(a,button):focus{background:#ffffff22}\n.aaRail svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}\nhtml.light body.lobby #aaBar.aaRail{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light body.lobby #aaBar.aaRail > :is(a,button):hover,html.light body.lobby #aaBar.aaRail > :is(a,button):focus{background:#f2e7ee}\nhtml.aaRailReady body.lobby{--aa-rail-width:64px;padding-bottom:0}\nhtml.aaRailReady body.lobby #game > main{box-sizing:border-box;margin-left:var(--aa-rail-width);width:auto}\n@media(max-width:750px){html.aaRailReady body.lobby{--aa-rail-width:52px}}\n@media(max-height:400px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:36px}}\nhtml.aaRailReady body.lobby #game > header{margin-left:var(--aa-rail-width)}\nbody.lobby #aaBar.aaRail > .aaRailProfile{margin-top:auto}\n.aaRailSep{display:block;width:28px;height:1px;margin:4px 0;background:#ffffff33;flex-shrink:0}\nhtml.light .aaRailSep{background:#e3c6d8}\n.aaRailAvatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;color:#fff;font:600 13px Rubik,system-ui,sans-serif;pointer-events:none}\n@media(max-width:500px){html.aaRailReady body.lobby .headin{padding:0 8px}html.aaRailReady body.lobby .brand{font-size:1rem;white-space:nowrap}html.aaRailReady body.lobby .brand svg{width:20px;height:20px}html.aaRailReady body.lobby .tool{width:27px;height:32px;margin-left:4px}}\nbody.lobby #aaBar.aaRail > #aaSuggest{display:none}\n.aaRailPanel:not([hidden]){position:absolute;left:calc(100% + 8px);transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 76px));max-height:calc(100vh - 12px);overflow:auto;padding:8px;border:1px solid #ffffff30;border-radius:8px;background:#320d2d;color:#fff;font:400 .9rem Rubik,system-ui,sans-serif;box-shadow:0 8px 20px #0004}\n#aaBar .aaRailPanel > button{display:block;width:100%;padding:8px 10px;border:0;border-radius:4px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}\n#aaBar .aaRailPanel > button:hover,#aaBar .aaRailPanel > button:focus-visible{background:#ffffff22}\n.aaRailPanel h2,.aaRailPanel p{margin:5px 8px 10px}\n.aaRailPanel h2{font-size:1rem}\nhtml.light .aaRailPanel{background:#fff;color:#320d2d;border-color:#e3c6d8}\nhtml.light #aaBar .aaRailPanel > button:hover,html.light #aaBar .aaRailPanel > button:focus-visible{background:#f2e7ee}\n#aaTop #aaQ{display:none}\n.aaSaveQuestion{margin:6px 10px;padding:5px 8px}\n@media(max-height:560px){body.lobby #aaBar.aaRail{gap:2px;padding:5px 0}body.lobby #aaBar.aaRail > :is(a,button){height:32px;flex-shrink:1;min-height:20px}}\nbody.lobby #aaBar.aaRail:is(:hover,:focus-within){width:min(220px,calc(100vw - 134px))}\nbody.lobby #aaBar.aaRail > :is(a,button){display:flex;align-items:center;justify-content:flex-start;gap:11px;box-sizing:border-box;width:calc(100% - 16px);max-width:none;padding:0 13px;overflow:hidden}\n.aaRail > :is(a,button) > :is(svg,.aaRailAvatar){flex:none}\n.aaRailLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0;transition:opacity .15s ease}\n.aaRail:is(:hover,:focus-within) .aaRailLabel{opacity:1;transition-delay:.08s}\nbody.lobby #aaBar.aaRail .aaRailPanel{left:100%;margin-left:0;max-width:calc(100vw - min(220px,calc(100vw - 134px)) - 8px)}\n#aaBar .aaRailPanel > button{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:8px;white-space:normal;max-width:none}\n#aaBar .aaRailPanel > button svg{width:17px;height:17px}\n#aaBar .aaRailPanel small{display:block;line-height:1.2;opacity:.72}\nhtml.aaStudy body.lobby #game > :is(.lobbyBody,#aaTop){display:none}\n.aaStudyPage{display:none}\nbody.lobby .aaStudyPage{display:block;margin-left:var(--aa-rail-width);padding:32px clamp(14px,4vw,46px);line-height:1.55}\n.aaStudyPage article{max-width:700px;margin:0 auto}\n.aaStudyPage h1{margin:16px 0;font-size:clamp(1.6rem,4vw,2.4rem)}\n.aaStudyPage details{padding:12px 0;border-top:1px solid #8887}\n.aaStudyPage summary{cursor:pointer}\n.aaStudyPage :is(a,button){color:inherit}\n.aaStudyPage button[data-remove-saved]{padding:5px 10px;border:1px solid #8888;border-radius:5px;background:transparent;cursor:pointer}\n#aaModal.aaSuggestion .aaBox{max-width:460px;border-radius:10px;box-shadow:none}\n#aaModal.aaSuggestion h2{margin:0 0 12px;font-size:1.25rem}\n#aaModal.aaSuggestion #aaSend{border-radius:6px}\n#aaShopBody [data-aaspin]{display:none}\n@media(max-width:750px){body.lobby #aaBar.aaRail > :is(a,button){padding:0 8px}}\n@media(prefers-reduced-motion:reduce){body.lobby #aaBar.aaRail,.aaRailLabel{transition:none}}\nbody.lobby #aaBar.aaRail > :is(a,button){font-size:.82rem}\n#full{font-size:.78rem}";
     document.head.appendChild(style);
     bar.setAttribute('role', 'navigation');
     bar.setAttribute('aria-label', 'Quiz shortcuts');
@@ -615,9 +611,9 @@
   // ---- quiz page and My progress: must be signed in ----
   if (!token()) { document.documentElement.style.visibility = 'hidden'; go('/__login?next=' + encodeURIComponent(here())); return; }
   if (MODE === 'quiz') {
-    // Reveal every quiz/study page only after the shared navigation is installed.
+    // Study pages wait for the shared navigation. The quiz can render immediately.
     document.documentElement.classList.add('aaWait');
-    var st = document.createElement('style'); st.textContent = 'html.aaWait body{visibility:hidden}'; document.head.appendChild(st);
+    var st = document.createElement('style'); st.textContent = 'html.aaWait body:has([data-study-shell]){visibility:hidden}'; document.head.appendChild(st);
     var extras = fetch('/__extras').then(function (r) { if (!r.ok) throw r; return r.text(); });
     var ready = new Promise(function (res) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', res); else res(); });
     ready.then(connectStudyPage);
