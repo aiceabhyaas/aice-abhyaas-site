@@ -613,16 +613,23 @@ function tone(yes,reverse){
   if(reverse)notes.reverse();
   for(var i=0;i<notes.length;i++){
    var oscillator=audioCtx.createOscillator(),gain=audioCtx.createGain(),time=start+i*.085;
+   var backwards=reverse&&i>0,noteLength=.24;
    oscillator.type='sine';
    oscillator.frequency.value=notes[i];
+   if(backwards){
+    // Start at the note's ending phase and run the waveform backwards.
+    var phase=2*Math.PI*notes[i]*noteLength;
+    var real=new Float32Array([0,Math.sin(phase)]),imag=new Float32Array([0,-Math.cos(phase)]);
+    oscillator.setPeriodicWave(audioCtx.createPeriodicWave(real,imag,{disableNormalization:true}));
+   }
    oscillator.connect(gain);
    gain.connect(audioCtx.destination);
    gain.gain.setValueAtTime(.0001,time);
-   if(reverse)gain.gain.setValueAtTime(.0001,time+.02);
-   gain.gain.exponentialRampToValueAtTime(.085,time+(reverse ? .228 : .012));
-   gain.gain.exponentialRampToValueAtTime(.0001,time+(reverse ? .24 : .22));
+   if(backwards)gain.gain.setValueAtTime(.0001,time+.02);
+   gain.gain.exponentialRampToValueAtTime(.085,time+(backwards ? .228 : .012));
+   gain.gain.exponentialRampToValueAtTime(.0001,time+(backwards ? noteLength : .22));
    oscillator.start(time);
-   oscillator.stop(time+.24);
+   oscillator.stop(time+noteLength);
   }
  }catch(e){}
 }
