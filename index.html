@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script src="aa.js?v=sidebar-controls" data-mode="quiz"></script>
+<script src="aa.js?v=toggle-feedback" data-mode="quiz"></script>
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -602,10 +602,29 @@ function turn(g,i){return g.mode===1?'Team '+abc.charAt(i%g.t):g.mode===2?'Roll 
 function modeName(g){return g.mode===1?g.t+' teams':modes[g.mode];}
 function msg(s){var t=document.getElementById('toast');t.textContent=s;t.className='show';clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.className='';},3000);}
 function initAudio(){if(!sound||audioCtx)return;try{var AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}catch(e){}}
-function tone(yes){
- if(!sound)return;initAudio();if(!audioCtx)return;
- try{if(audioCtx.state==='suspended')audioCtx.resume();var list=yes?[523.25,659.25,783.99]:[293.66,220];
- for(var i=0;i<list.length;i++){var o=audioCtx.createOscillator(),gain=audioCtx.createGain(),t=audioCtx.currentTime+i*.085;o.type='sine';o.frequency.value=list[i];o.connect(gain);gain.connect(audioCtx.destination);gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.085,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+.22);o.start(t);o.stop(t+.24);}}catch(e){}
+function tone(yes,reverse){
+ if(!sound)return;
+ initAudio();
+ if(!audioCtx)return;
+ try{
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  var notes=yes?[523.25,659.25,783.99]:[293.66,220];
+  var start=audioCtx.currentTime;
+  if(reverse)notes.reverse();
+  for(var i=0;i<notes.length;i++){
+   var oscillator=audioCtx.createOscillator(),gain=audioCtx.createGain(),time=start+i*.085;
+   oscillator.type='sine';
+   oscillator.frequency.value=notes[i];
+   oscillator.connect(gain);
+   gain.connect(audioCtx.destination);
+   gain.gain.setValueAtTime(.0001,time);
+   if(reverse)gain.gain.setValueAtTime(.0001,time+.02);
+   gain.gain.exponentialRampToValueAtTime(.085,time+(reverse ? .228 : .012));
+   gain.gain.exponentialRampToValueAtTime(.0001,time+(reverse ? .24 : .22));
+   oscillator.start(time);
+   oscillator.stop(time+.24);
+  }
+ }catch(e){}
 }
 function full(){return document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement;}
 function toggleFull(){
@@ -1070,10 +1089,24 @@ function exportCSV(){
   link.href=url;link.download=file;document.body.appendChild(link);link.click();document.body.removeChild(link);setTimeout(function(){api.revokeObjectURL(url);},2000);
  }catch(e){popup('csv','Copy your scores','<p>Copy the table into a spreadsheet to save it.</p><textarea rows="10" style="width:100%">'+esc(csv)+'</textarea>','wide');}
 }
+function notifySetting(action,enabled){
+ root.dispatchEvent(new CustomEvent('aice:setting-change',{detail:{action:action,enabled:enabled}}));
+}
 function handle(action,i){
  switch(action){
- case 'sound':sound=!sound;keep('sound',sound);if(sound)tone(true);break;
- case 'theme':theme=theme==='light'?'dark':'light';keep('theme',theme);applyTheme();msg(theme==='light'?'Light mode on':'Dark mode on');break;
+ case 'sound':
+  if(sound)tone(true,true);
+  sound=!sound;
+  keep('sound',sound);
+  if(sound)tone(true);
+  notifySetting(action,sound);
+  break;
+ case 'theme':
+  theme=theme==='light'?'dark':'light';
+  keep('theme',theme);
+  applyTheme();
+  notifySetting(action,theme==='dark');
+  break;
  case 'full':toggleFull();break;
  case 'home':case 'saveExit':home();break;
  case 'subject':if(chapterSubjects[chapter]!==i)chapter=firstChapter[i];home();root.querySelectorAll('.subjectPicker button')[i].focus();break;
