@@ -1,0 +1,15 @@
+# Temporarily publish only the custom error page and domain binding.
+exclude:
+  - "README.md"
+  - "aa.js"
+  - "app.html"
+  - "bank.json"
+  - "favicon.svg"
+  - "index.html"
+  - "live.css"
+  - "live.html"
+  - "live.js"
+  - "me"
+  - "page-background.css"
+  - "server"
+  - "study.html"
