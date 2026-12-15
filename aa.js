@@ -725,6 +725,8 @@
     ready.then(connectStudyPage);
     Promise.all([extras, ready]).then(function (x) {
       var box = document.createElement('div'); box.innerHTML = x[0];
+      var playTools = box.querySelector('#aaPlay');
+      if (playTools) playTools.remove();
       var game = document.getElementById('game');
       var bar = box.querySelector('#aaBar');
       if (game && bar) {
