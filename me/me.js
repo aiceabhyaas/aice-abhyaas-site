@@ -1,4 +1,4 @@
-// AICE Abhyaas · My progress: charts, mistakes, practice with difficulty, badges, leaderboard, suggestions.
+// Abhyaas · My progress: charts, mistakes, practice with difficulty, badges, leaderboard, suggestions.
 (function () {
   'use strict';
   var app = document.getElementById('app');
@@ -281,7 +281,7 @@
     loadWallet().then(function (w) {
       if (tab !== 'power') return;
       app.innerHTML = '<h1>Practice tools</h1><div class="panel"><div class="row"><span class="big">' + w.coins + ' coins available</span></div>' + shopHtml(w) +
-        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the bar under the question, in the AICE quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the practice tools once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
+        '<h2>How to use them</h2><ul class="muted"><li><b>During a question</b>: tap them in the bar under the question, in the quiz (Practice mode) and on the practice page here. Swap only works on the practice page; Stop time and +15 s need a timer.</li><li><b>Switch on for your next test</b>: tap “Turn on” here, then play a practice test. Slow motion needs a timed test.</li><li>Halfway through a practice test, a <b>30-second Power-up break</b> opens the practice tools once.</li><li><b>Streak freeze</b> works by itself if you miss a day. <b>Coin bank</b> pays you back after 3 days.</li><li><b>Live Quiz only</b> power-ups (Shield, Speed boost, Hide my score) and 50:50, Remove one, Hint, +15 s, Stop time, Double work in a Live Quiz, unless the host turns on <b>Test mode</b>.</li></ul></div>';
     }).catch(function () { app.innerHTML = '<h1>Practice tools</h1><div class="panel"><p>Could not load your coins.</p></div>'; });
   }
   function openShop(isBreak) {
@@ -380,7 +380,7 @@
   }
 
   function renderSuggest() {
-    app.innerHTML = '<h1>Suggestion</h1><p class="muted">Send feedback about AICE Abhyaas.</p><div class="panel"><label for="sg" class="muted">Your suggestion</label><textarea id="sg" maxlength="600"></textarea><p id="sgm" class="note" role="status"></p><button class="primary" data-act="suggest">Send</button></div>';
+    app.innerHTML = '<h1>Suggestion</h1><p class="muted">Send feedback about Abhyaas.</p><div class="panel"><label for="sg" class="muted">Your suggestion</label><textarea id="sg" maxlength="600"></textarea><p id="sgm" class="note" role="status"></p><button class="primary" data-act="suggest">Send</button></div>';
   }
 
   // ---- report a question ----

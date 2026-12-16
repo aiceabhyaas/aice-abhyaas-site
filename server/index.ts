@@ -1,4 +1,4 @@
-// Supabase Edge Function "api" for AICE Abhyaas. Deploy with verify_jwt = false (it checks its own sign-in token).
+// Supabase Edge Function "api" for Abhyaas. Deploy with verify_jwt = false (it checks its own sign-in token).
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { handle, kvStore } from "./core.js";
 

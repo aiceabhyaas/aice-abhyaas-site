@@ -6,7 +6,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#320d2d">
-<title>AICE Abhyaas · Class 6 Quizzes</title>
+<title>Abhyaas · Class 6 Quizzes</title>
 <meta name="description" content="Class 6 chapter quizzes in Physics, Chemistry, Biology and Math. Play solo, compete in teams or give everyone a turn by roll number.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23410c2b'/%3E%3Cpath d='M6 11c5-1.5 9.5-.8 13 2v18c-3.5-2.5-8-3-13-1.6z' fill='%23ffd25c'/%3E%3Cpath d='M34 11c-5-1.5-9.5-.8-13 2v18c3.5-2.5 8-3 13-1.6z' fill='%23ffd25c'/%3E%3C/svg%3E">
 <!-- Rubik. Copyright (c) 2015 by Hubert & Fischer. All rights reserved. Hebrew characters (c) 2016 by Meir Sadan.
@@ -442,7 +442,7 @@ html.light,html.light body{color:#2b0b22;background:#f7eef4}
 <div class="wash" aria-hidden="true"></div>
 <div id="game"></div>
 <div id="layer" style="display:none"></div><div id="toast" role="status" aria-live="polite"></div>
-<noscript>Turn on JavaScript in your browser to play AICE Abhyaas.</noscript>
+<noscript>Turn on JavaScript in your browser to play Abhyaas.</noscript>
 <script>
 (function(){
 'use strict';
@@ -617,7 +617,7 @@ function updateFullscreenButton(){
 }
 function small(action,name,hint,id){return '<button type="button" class="tool" '+(id?'id="'+id+'" ':'')+'data-do="'+action+'" title="'+hint+'" aria-label="'+hint+'">'+ic(name)+'</button>';}
 function logo(){
- return '<div class="brand" aria-label="AICE Abhyaas"><svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true" fill="currentColor"><path d="M0 2h8.6L15 21l-4 8h-2zM12 2h8.6L24 12l-5 10zM26 2h9L21 30h-9z"/></svg><span>AICE Abhyaas</span></div>';
+ return '<div class="brand" aria-label="Abhyaas"><svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true" fill="currentColor"><path d="M0 2h8.6L15 21l-4 8h-2zM12 2h8.6L24 12l-5 10zM26 2h9L21 30h-9z"/></svg><span>Abhyaas</span></div>';
 }
 function header(inGame){
  var right='';
@@ -1063,7 +1063,7 @@ function exportCSV(){
  }
  var csv='\ufeff'+lines.map(function(line){return line.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');
  try{
-  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),file='AICE-quiz-scores.csv';
+  var blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),file='Abhyaas-quiz-scores.csv';
   if(navigator.msSaveOrOpenBlob){navigator.msSaveOrOpenBlob(blob,file);return;}
   var api=window.URL||window.webkitURL,link=document.createElement('a'),url=api.createObjectURL(blob);
   link.href=url;link.download=file;document.body.appendChild(link);link.click();document.body.removeChild(link);setTimeout(function(){api.revokeObjectURL(url);},2000);

@@ -1,4 +1,4 @@
-// AICE Abhyaas class site: Supabase Edge Function "api" (the site itself is on GitHub Pages).
+// Abhyaas class site: Supabase Edge Function "api" (the site itself is on GitHub Pages).
 // Keep this file private: it is NOT part of the public GitHub repo.
 // - Only the class can open the site: Roll1-Roll24 and Admin.
 // - Students cannot change passwords. Only the admin can, at /__admin.
@@ -154,8 +154,8 @@ const pwField = (name, label, auto) => `<label for="${name}">${label}</label><di
 
 function page(title, body, { status = 200, css = "", wide = false } = {}) {
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)} · AICE Abhyaas</title><meta name="theme-color" content="#320d2d"><meta name="robots" content="noindex">${ICON}
-<style>${BASE_CSS}${css}</style></head><body>${wide ? body : `<div class="center"><main class="card"><div class="brand">${BOOK}AICE Abhyaas</div>${body}</main></div>`}${EYE_JS}</body></html>`;
+<title>${esc(title)} · Abhyaas</title><meta name="theme-color" content="#320d2d"><meta name="robots" content="noindex">${ICON}
+<style>${BASE_CSS}${css}</style></head><body>${wide ? body : `<div class="center"><main class="card"><div class="brand">${BOOK}Abhyaas</div>${body}</main></div>`}${EYE_JS}</body></html>`;
   return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
 
@@ -182,10 +182,10 @@ const HUB_CSS = `.hub{max-width:880px;margin:0 auto;padding:40px 22px 30px}
 .foot{margin-top:34px;text-align:center;color:#dcbcd2;font-size:.85rem}`;
 function hubPage(id, account) {
   const admin = account.role === "admin";
-  return page("Home", `<div class="hub"><div class="top"><div class="brand">${BOOK}AICE Abhyaas</div><div class="who">👤 ${esc(account.name)} <a class="lnk" href="/__logout">Sign out</a></div></div>
+  return page("Home", `<div class="hub"><div class="top"><div class="brand">${BOOK}Abhyaas</div><div class="who">👤 ${esc(account.name)} <a class="lnk" href="/__logout">Sign out</a></div></div>
 <h1 class="hello">Hi, ${esc(account.name)}!</h1><p class="hint">Welcome. What would you like to do today?</p>
 <div class="tiles">
-<a class="tile" href="/"><span class="tag">AICE ABHYAAS</span><h2>AICE quizzes</h2><p>Physics, Chemistry, Biology and Maths chapter tests, practice and class quiz.</p></a>
+<a class="tile" href="/"><span class="tag">ABHYAAS</span><h2>Quizzes</h2><p>Physics, Chemistry, Biology and Maths chapter tests, practice and class quiz.</p></a>
 ${admin ? `<a class="tile admin" href="/__admin"><span class="tag">ADMIN</span><h2>Admin panel</h2><p>Accounts and passwords, sign-ins, everyone's scores.</p></a>` : ""}
 </div></div>`, { css: HUB_CSS, wide: true });
 }
@@ -193,7 +193,7 @@ ${admin ? `<a class="tile admin" href="/__admin"><span class="tag">ADMIN</span><
 function accountPage(id, account) {
   return page("My account", `<h1>Hi, ${esc(account.name)}</h1><p class="sub" style="margin:-2px 0 18px">User ID: ${esc(display(id))}</p>
 <a class="go" href="/" style="margin-top:4px">Back to the quiz</a>
-<div class="links"><a href="/">AICE quizzes</a>${account.role === "admin" ? '<a href="/__admin">Admin panel</a>' : ""}<a href="/__logout">Sign out</a></div>
+<div class="links"><a href="/">Quizzes</a>${account.role === "admin" ? '<a href="/__admin">Admin panel</a>' : ""}<a href="/__logout">Sign out</a></div>
 <p class="sub" style="margin:18px 0 0;font-size:.85rem">Forgot your password or want a new one? Ask the admin.</p>`);
 }
 
@@ -252,7 +252,7 @@ ${u.role === "student" || u.role === "teacher" ? `<form method="post" action="/_
 <td><b>${esc(r.score)}/${esc(r.total)}</b>${r.answered != null && r.answered < r.total ? ` <span class="muted">(${esc(r.answered)} answered)</span>` : ""}</td><td>${pct(r)}%</td></tr>`).join("");
 
   const userOptions = ids.map(id => `<option value="${esc(id)}">${esc(display(id))} – ${esc(users[id].name)}</option>`).join("");
-  const body = `<div class="wrap"><div class="top"><div class="brand">${BOOK}AICE Abhyaas · Admin</div>
+  const body = `<div class="wrap"><div class="top"><div class="brand">${BOOK}Abhyaas · Admin</div>
 <div class="nav"><a class="lnk" href="#overview">Overview</a><a class="lnk" href="#assign">Assigned tests</a><a class="lnk" href="#reports">Reports</a><a class="lnk" href="#accounts">Accounts</a><a class="lnk" href="#signins">Sign-ins</a><a class="lnk" href="#scores">Scores</a><a class="lnk" href="/live.html?host=1">🎮 Host Live Quiz</a><a class="lnk" href="/__hub">Home</a><a class="lnk" href="/__logout">Sign out</a></div></div>
 ${message ? `<div class="${isError ? "err" : "ok"} msg" role="${isError ? "alert" : "status"}">${esc(message)}</div>` : ""}
 <div class="stats"><div class="stat"><b>${ids.filter(i => users[i].role === "student").length}</b><span>Students</span></div><div class="stat"><b>${ids.filter(i => users[i].blocked).length}</b><span>Blocked</span></div>
@@ -284,7 +284,7 @@ ${extras}
 <div style="flex:0"><button class="btn r" type="submit" style="padding:11px 16px">Delete scores</button></div></form></section></div>
 <script>(function(){var fu=document.getElementById('fu');function f(){document.querySelectorAll('#rt tbody tr[data-user]').forEach(function(tr){tr.style.display=(!fu.value||tr.dataset.user===fu.value)?'':'none';});}fu.onchange=f;
 document.getElementById('csv').onclick=function(){var rows=[['When','User ID','Name','Section','Subject','Chapter','Test','Mode','Score','Total','Percent']];document.querySelectorAll('#rt tbody tr[data-user]').forEach(function(tr){if(tr.style.display==='none')return;var c=[].map.call(tr.cells,function(td){return td.innerText.trim();});var s=c[8].split(' ')[0].split('/');rows.push([c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7],s[0],s[1],c[9]]);});
-var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(',');}).join('\\r\\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\ufeff'+csv],{type:'text/csv'}));a.download='AICE-Abhyaas-scores.csv';a.click();};})();</script>`;
+var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"';}).join(',');}).join('\\r\\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\\ufeff'+csv],{type:'text/csv'}));a.download='Abhyaas-scores.csv';a.click();};})();</script>`;
   return page("Admin", body, { css: ADMIN_CSS + EXTRA_CSS, wide: true });
 }
 
@@ -477,7 +477,7 @@ function useFreezes(rows, w) {
   return gap.length;
 }
 
-// Points leaderboard: +1 for every correct answer in practice (AICE quiz in Practice mode, the My progress
+// Points leaderboard: +1 for every correct answer in practice (the quiz in Practice mode, the My progress
 // practice page and the question of the day). Nothing is taken away. Only students are ranked (not 6S or Admin).
 // To stop point farming, only the first finish of the same test on the same day counts.
 function pointRows(rows) {
@@ -725,7 +725,7 @@ table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{text-align:left
 .badges{display:flex;flex-wrap:wrap;gap:8px}.badge{padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.1)}.badge.no{opacity:.35}
 .btn{font:inherit;font-weight:600;padding:9px 14px;border-radius:10px;border:0;background:#ffd25c;color:#320d2d;cursor:pointer;text-decoration:none}
 @media print{body{background:#fff!important;color:#000}.stat,section.box{background:#fff;border-color:#ccc;color:#000}.stat span,.muted,th{color:#444}.noprint{display:none}.meter{background:#eee}.badge{background:#f2f2f2}}`;
-  const body = `<div class="wrap"><div class="top"><div><div class="brand" style="margin:0">${BOOK}AICE Abhyaas · Report card</div></div>
+  const body = `<div class="wrap"><div class="top"><div><div class="brand" style="margin:0">${BOOK}Abhyaas · Report card</div></div>
 <div class="noprint"><a class="lnk" href="/__admin">← Admin panel</a> &nbsp; <button class="btn" onclick="window.print()">Print / Save as PDF</button></div></div>
 <h1 style="margin:22px 0 4px">${esc(u.name)}</h1><p class="muted" style="margin:0">User ID ${esc(display(sid))} · Last sign-in: ${lastSignIn ? esc(when(lastSignIn.time)) : "never"} · Printed ${esc(when(new Date().toISOString()))}</p>
 <div class="stats"><div class="stat"><b>${s.tests}</b><span>Tests finished</span></div><div class="stat"><b>${s.answered}</b><span>Questions answered</span></div>
@@ -822,7 +822,7 @@ async function adminAction(store, users, adminId, f) {
   return ["Unknown action.", true];
 }
 
-// ---------- injected into the AICE quiz page ----------
+// ---------- injected into the quiz page ----------
 function quizExtras(id, account) {
   const admin = account.role === "admin";
   return `<div id="aaHello" role="status"><b>Hi, ${esc(account.name)}!</b> <span id="aaGreeting"></span></div>
@@ -1144,7 +1144,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
  var ctx=null,kind='question';
  function openModal(k){
   kind=k;var q=$('.question h1'),opts=[].map.call(document.querySelectorAll('.answer .answerText'),function(e){return e.textContent.trim();});
-  ctx=k==='question'?{subject:lastSubject,chapter:head(),question:q?q.textContent.trim():'',options:opts,where:'AICE quiz'}:{where:'Suggestion box'};
+  ctx=k==='question'?{subject:lastSubject,chapter:head(),question:q?q.textContent.trim():'',options:opts,where:'Quiz'}:{where:'Suggestion box'};
   $('#aaMT').textContent=k==='question'?'⚠️ Report this question':'💡 Suggestion box';
   $('#aaMQ').textContent=k==='question'?(ctx.question||''):'Ideas or problems with the website? Tell the admin here.';
   $('#aaReason').style.display=$('#aaRL').style.display=k==='question'?'':'none';
@@ -1188,7 +1188,7 @@ html.aaNoClass .mode[data-i="3"],html.aaNoClass .classModes{display:none!importa
 let BANK = null, BANK_AT = 0;
 async function getBank() {
   if (BANK && Date.now() - BANK_AT < 3600e3) return BANK;
-  const r = await fetch(globalThis.AA_BANK_URL || "https://aiceabhyaas.github.io/aice-abhyaas-site/bank.json");
+  const r = await fetch(globalThis.AA_BANK_URL || "https://schoolabhyaas.github.io/bank.json");
   if (!r.ok) throw new Error("bank");
   BANK = await r.json(); BANK_AT = Date.now(); return BANK;
 }
@@ -1659,15 +1659,15 @@ export async function handle(request, store) {
       const rows = (await readResults(store, Object.keys(users))).slice().reverse();
       const cell = v => { const t = String(v ?? ""); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
       const head = ["Date (India time)", "User ID", "Name", "Where", "Mode", "Subject", "Chapter", "Test", "Correct", "Questions", "Percent", "Wrong", "Skipped", "Time over"];
-      const lines = rows.map(r => [new Date(Date.parse(r.time) + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), display(r.user), users[r.user]?.name || "", r.source === "AICE" ? "AICE quiz" : r.source === "QOTD" ? "Question of the day" : "Practice page",
+      const lines = rows.map(r => [new Date(Date.parse(r.time) + 5.5 * 3600e3).toISOString().slice(0, 16).replace("T", " "), display(r.user), users[r.user]?.name || "", r.source === "AICE" ? "Quiz" : r.source === "QOTD" ? "Question of the day" : "Practice page",
         r.mode || "", r.subject || "", r.chapter || "", r.test ?? "", r.score, r.total, pct(r) + "%", r.wrong ?? "", r.skipped ?? "", r.timeout ?? ""].map(cell).join(","));
-      return new Response("\ufeff" + [head.join(","), ...lines].join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="AICE-scores-${stamp}.csv"`, "Cache-Control": "no-store" } });
+      return new Response("\ufeff" + [head.join(","), ...lines].join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="Abhyaas-scores-${stamp}.csv"`, "Cache-Control": "no-store" } });
     }
     const data = { made: new Date().toISOString(), users, settings: await getJSON(store, "settings", {}), assignments: await getJSON(store, "assignments", []),
       reports: await getJSON(store, "reports", []), classruns: await getJSON(store, "classruns", []), results: {}, mistakes: {}, qotd: {} };
     await Promise.all(Object.keys(users).map(async u => { data.results[u] = await getJSON(store, "results/" + u, []); data.mistakes[u] = await getJSON(store, "mistakes/" + u, {}); }));
     for (let i = 0; i < 31; i++) { const d = dayKey(Date.now() - i * 86400e3), a = await dayAnswers(store, d); if (Object.keys(a).length) data.qotd[d] = a; }
-    return new Response(JSON.stringify(data, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="AICE-backup-${stamp}.json"`, "Cache-Control": "no-store" } });
+    return new Response(JSON.stringify(data, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="Abhyaas-backup-${stamp}.json"`, "Cache-Control": "no-store" } });
   }
   if (path === "/__admin") {
     if (account.role !== "admin") return redirect("/__hub");

@@ -1,4 +1,4 @@
-/* AICE Abhyaas · Live Quiz
+/* Abhyaas · Live Quiz
    Teacher: live.html?host=1  → choose questions, show the code, run the quiz on the projector.
    Players: live.html → type the code. Students who are signed in join at once; guests type a name and wait for the host. */
 (function () {

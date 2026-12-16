@@ -1,9 +1,9 @@
-/* AICE Abhyaas: connects the pages on GitHub Pages to the Supabase API (sign-in, scores, admin). */
+/* Abhyaas: connects the pages on GitHub Pages to the Supabase API (sign-in, scores, admin). */
 (function () {
   if (window.AA) return;
   var API = 'https://btvnhucnmezexzcwawri.supabase.co/functions/v1/api';
   var RPC = 'https://btvnhucnmezexzcwawri.supabase.co/rest/v1/rpc/live_get', PUBKEY = 'sb_publishable_RdI-L0quKgux44WRjCLLog_T5VE0i_C';
-  var me = document.currentScript, BASE = new URL('.', me.src).pathname;          // site folder, e.g. "/" or "/aice-abhyaas-site/"
+  var me = document.currentScript, BASE = new URL('.', me.src).pathname;          // site folder, e.g. "/" on schoolabhyaas.github.io
   var MODE = me.getAttribute('data-mode') || 'page';                               // quiz | me | app
   var KEY = 'aa.token';
   function token() { try { var t = localStorage.getItem(KEY) || ''; var exp = +t.split('.')[1]; if (t && exp && exp < Date.now()) { localStorage.removeItem(KEY); return ''; } return t; } catch (e) { return ''; } }
@@ -299,7 +299,7 @@
   // ---- app.html: shows the pages made by the API (sign-in, account, admin, report card) ----
   function render(html, path) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
-    document.title = doc.title || 'AICE Abhyaas';
+    document.title = doc.title || 'Abhyaas';
     document.head.querySelectorAll('style:not([data-aa-interface]),link[rel="icon"]').forEach(function (n) { n.remove(); });
     doc.head.querySelectorAll('style').forEach(function (n) { document.head.appendChild(document.importNode(n, true)); });
     setSiteIcon();
@@ -386,7 +386,7 @@
         content = section.querySelector('[data-study-content]');
         status = section.querySelector('[data-study-status]');
       } else {
-        document.title = studyPages[view] + ' · AICE Abhyaas';
+        document.title = studyPages[view] + ' · Abhyaas';
         page.className = 'aaStudyPage';
         page.innerHTML = '<article><button type="button" data-aa-back></button><h1></h1><div></div></article>';
         page.querySelector('h1').textContent = studyPages[view];
@@ -541,7 +541,7 @@
         if (!modal || modal.hidden) return;
         modal.classList.add('aaSuggestion');
         document.getElementById('aaMT').textContent = 'Suggestion';
-        document.getElementById('aaMQ').textContent = 'Send feedback about AICE Abhyaas.';
+        document.getElementById('aaMQ').textContent = 'Send feedback about Abhyaas.';
         document.getElementById('aaNote').removeAttribute('placeholder');
       });
     });
